@@ -103,12 +103,12 @@ public static class GoogleAuth
 
     private static async Task WritePageAsync(HttpListenerContext ctx, bool ok, string message)
     {
-        var html = $"""
+        var html = $$"""
             <!doctype html><html><head><meta charset="utf-8"><title>UniDrive</title>
-            <style>html,body{{height:100%;margin:0}}body{{background:#0f1115;color:#e6e8ee;font-family:Segoe UI,system-ui,sans-serif;display:flex;align-items:center;justify-content:center}}
-            .c{{text-align:center;padding:32px 40px;border:1px solid #262a33;border-radius:12px;background:#161920}}
-            h1{{font-size:20px;margin:0 0 8px;color:{(ok ? "#7ee2a8" : "#ff8a8a")}}}p{{margin:0;color:#9aa1b0}}</style></head>
-            <body><div class="c"><h1>{(ok ? "Signed in" : "Sign-in failed")}</h1><p>{message}</p></div></body></html>
+            <style>html,body{height:100%;margin:0}body{background:#0f1115;color:#e6e8ee;font-family:Segoe UI,system-ui,sans-serif;display:flex;align-items:center;justify-content:center}
+            .c{text-align:center;padding:32px 40px;border:1px solid #262a33;border-radius:12px;background:#161920}
+            h1{font-size:20px;margin:0 0 8px;color:{{(ok ? "#7ee2a8" : "#ff8a8a")}}}p{margin:0;color:#9aa1b0}</style></head>
+            <body><div class="c"><h1>{{(ok ? "Signed in" : "Sign-in failed")}}</h1><p>{{message}}</p></div></body></html>
             """;
         var bytes = Encoding.UTF8.GetBytes(html);
         ctx.Response.ContentType = "text/html; charset=utf-8";
