@@ -7,6 +7,10 @@ public sealed class RemoteIndexer
 
     public event Action<string>? Log;
     public event Action? Changed;
+    /// <summary>Raised by the run loop after each successful sync pass.</summary>
+    public event Action? Succeeded;
+    /// <summary>Raised by the run loop when a sync pass fails; it retries with backoff.</summary>
+    public event Action<Exception>? Failed;
 
     public RemoteIndexer(MetadataIndex index, ICloudProvider provider)
     {
@@ -71,17 +75,21 @@ public sealed class RemoteIndexer
         if (changed) Changed?.Invoke();
     }
 
-    public async Task RunAsync(TimeSpan interval, CancellationToken ct)
+    public Task RunAsync(TimeSpan interval, CancellationToken ct) => RunAsync(() => interval, ct);
+
+    public async Task RunAsync(Func<TimeSpan> getInterval, CancellationToken ct)
     {
         var failures = 0;
         while (!ct.IsCancellationRequested)
         {
+            var interval = getInterval();
             var delay = interval;
             try
             {
                 await EnsureIndexedAsync(ct).ConfigureAwait(false);
                 await PollOnceAsync(ct).ConfigureAwait(false);
                 failures = 0;
+                Succeeded?.Invoke();
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -93,6 +101,7 @@ public sealed class RemoteIndexer
                 var secs = Math.Min(300, interval.TotalSeconds * Math.Pow(2, Math.Min(failures, 8)));
                 delay = TimeSpan.FromSeconds(Math.Max(secs, 1));
                 Log?.Invoke($"Sync error ({failures}): {ex.Message}; retrying in {delay.TotalSeconds:0}s");
+                Failed?.Invoke(ex);
             }
             try { await Task.Delay(delay, ct).ConfigureAwait(false); }
             catch (OperationCanceledException) { break; }

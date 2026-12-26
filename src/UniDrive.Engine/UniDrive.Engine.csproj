@@ -6,5 +6,9 @@
     <ProjectReference Include="..\UniDrive.Core\UniDrive.Core.csproj" />
     <ProjectReference Include="..\UniDrive.Providers.Google\UniDrive.Providers.Google.csproj" />
     <ProjectReference Include="..\UniDrive.Fs\UniDrive.Fs.csproj" />
+    <Reference Include="winfsp-msil">
+      <HintPath>$(WinFspDir)\bin\winfsp-msil.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
   </ItemGroup>
 </Project>

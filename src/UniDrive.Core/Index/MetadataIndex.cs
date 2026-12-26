@@ -146,6 +146,17 @@ ON CONFLICT(account_id,remote_id) DO UPDATE SET parent_remote_id=$p,name=$n,is_f
         }
     }
 
+    public long CountItems(string accountId)
+    {
+        lock (_lock)
+        {
+            using var c = _db.CreateCommand();
+            c.CommandText = "SELECT COUNT(*) FROM items WHERE account_id=$a";
+            c.Parameters.AddWithValue("$a", accountId);
+            return (long)c.ExecuteScalar()!;
+        }
+    }
+
     private const string Cols = "account_id,remote_id,parent_remote_id,name,is_folder,size,created,modified,etag,mime";
 
     private static RemoteItem Read(SqliteDataReader r) => new()
