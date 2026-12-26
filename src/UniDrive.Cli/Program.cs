@@ -100,9 +100,9 @@ static async Task<int> Mount(string drive)
     }
     drive = char.ToUpperInvariant(drive[0]) + ":";
 
-    var cfg = GoogleClientConfig.Load();
     var store = new DpapiTokenStore(AppPaths.Tokens);
     var index = new MetadataIndex(AppPaths.IndexDb);
+    GoogleClientConfig? cfg = null;
     var cache = new BlockCache(AppPaths.Cache, CacheMaxBytes);
 
     using var cts = new CancellationTokenSource();
@@ -115,6 +115,7 @@ static async Task<int> Mount(string drive)
         if (account.Kind != ProviderKind.GoogleDrive) continue;
         try
         {
+            cfg ??= GoogleClientConfig.Load();
             var provider = await GoogleAuth.LoadAsync(account, cfg, store, cts.Token);
             providers[account.Id] = provider;
             var indexer = new RemoteIndexer(index, provider);
@@ -133,8 +134,7 @@ static async Task<int> Mount(string drive)
     }
     if (providers.Count == 0)
     {
-        Console.Error.WriteLine("No usable accounts. Run: unidrive login-google");
-        return 1;
+        Console.WriteLine("No usable accounts; mounting an empty drive. Run: unidrive login-google");
     }
 
     DriveHost host;
