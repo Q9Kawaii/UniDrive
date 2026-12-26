@@ -57,7 +57,7 @@ public sealed class GoogleDriveProvider : ICloudProvider
 
     public async Task<string> GetStartCursorAsync(CancellationToken ct)
     {
-        using var doc = await GetJsonAsync(Api + "changes/getStartPageToken?supportsAllDrives=false", ct).ConfigureAwait(false);
+        using var doc = await GetJsonAsync(Api + "changes/startPageToken", ct).ConfigureAwait(false);
         return doc.RootElement.GetProperty("startPageToken").GetString()!;
     }
 
