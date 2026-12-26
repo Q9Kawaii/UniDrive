@@ -110,7 +110,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         get
         {
             if (!IsMounted) return "UniDrive - " + DriveStatus;
-            var problems = Accounts.Count(a => a.NeedsSignIn);
+            var problems = Accounts.Count(a => a.NeedsSignIn || a.State == AccountState.Error);
             if (problems > 0) return $"UniDrive - {Format.Plural(problems, "account")} need attention";
             if (Transfers.Count > 0) return $"UniDrive - transferring {Format.Plural(Transfers.Count, "file")}";
             if (Accounts.Any(a => a.IsBusy)) return "UniDrive - getting your files ready";

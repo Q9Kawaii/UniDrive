@@ -47,7 +47,7 @@ public sealed class AccountViewModel : ObservableObject
 
     public string? Message => _status.Message;
     public bool HasMessage => !string.IsNullOrWhiteSpace(_status.Message);
-    public bool NeedsSignIn => State is AccountState.SignedOut or AccountState.Error;
+    public bool NeedsSignIn => State is AccountState.SignedOut;
     public bool IsBusy => State is AccountState.Connecting or AccountState.Indexing;
 
     public bool IsRemoving

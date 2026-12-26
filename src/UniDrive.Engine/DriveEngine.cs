@@ -110,7 +110,10 @@ public sealed class DriveEngine : IDriveEngine
 
                 // Mount before touching any account so the drive shows up right away.
                 Mount();
+#if !DEBUG
+                // Re-register on launch so the entry follows the installed exe; dev builds only change it from Settings.
                 ApplyStartup(_settings.StartWithWindows);
+#endif
 
                 List<AccountRuntime> all;
                 lock (_sync) all = _accounts.Values.ToList();
