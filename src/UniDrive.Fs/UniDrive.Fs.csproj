@@ -1,8 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\UniDrive.Core\UniDrive.Core.csproj" />
     <Reference Include="winfsp-msil">
       <HintPath>$(WinFspDir)\bin\winfsp-msil.dll</HintPath>
+      <Private>true</Private>
     </Reference>
   </ItemGroup>
 </Project>
