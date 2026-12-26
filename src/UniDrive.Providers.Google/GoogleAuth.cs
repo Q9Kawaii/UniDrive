@@ -15,58 +15,91 @@ public static class GoogleAuth
     private const string UserInfoUrl = "https://www.googleapis.com/oauth2/v3/userinfo";
     private const string Scopes = "https://www.googleapis.com/auth/drive openid email";
 
+    private const string DriveScope = "https://www.googleapis.com/auth/drive";
+    private const int MaxConsentAttempts = 3;
+
     public static async Task<GoogleDriveProvider> SignInAsync(GoogleClientConfig cfg, ITokenStore store, CancellationToken ct)
     {
-        var verifier = Base64Url(RandomNumberGenerator.GetBytes(64));
-        var challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
-        var state = Base64Url(RandomNumberGenerator.GetBytes(24));
-
         var port = FreePort();
         var redirect = $"http://127.0.0.1:{port}/";
         using var listener = new HttpListener();
         listener.Prefixes.Add(redirect);
         listener.Start();
 
-        var authUri = AuthUrl + "?" + Query(new()
+        HttpListenerContext? pending = null; // browser request still waiting for our answer
+        string? loginHint = null;
+        try
         {
-            ["client_id"] = cfg.ClientId,
-            ["redirect_uri"] = redirect,
-            ["response_type"] = "code",
-            ["scope"] = Scopes,
-            ["state"] = state,
-            ["code_challenge"] = challenge,
-            ["code_challenge_method"] = "S256",
-            ["access_type"] = "offline",
-            ["prompt"] = "select_account consent",
-        });
-        Process.Start(new ProcessStartInfo(authUri) { UseShellExecute = true });
+            for (int attempt = 1; ; attempt++)
+            {
+                var verifier = Base64Url(RandomNumberGenerator.GetBytes(64));
+                var challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+                var state = Base64Url(RandomNumberGenerator.GetBytes(24));
+                var p = new Dictionary<string, string>
+                {
+                    ["client_id"] = cfg.ClientId,
+                    ["redirect_uri"] = redirect,
+                    ["response_type"] = "code",
+                    ["scope"] = Scopes,
+                    ["state"] = state,
+                    ["code_challenge"] = challenge,
+                    ["code_challenge_method"] = "S256",
+                    ["access_type"] = "offline",
+                    ["prompt"] = loginHint == null ? "select_account consent" : "consent",
+                };
+                if (loginHint != null) p["login_hint"] = loginHint;
+                var authUri = AuthUrl + "?" + Query(p);
 
-        var code = await WaitForCodeAsync(listener, state, ct).ConfigureAwait(false);
+                if (pending == null)
+                    Process.Start(new ProcessStartInfo(authUri) { UseShellExecute = true });
+                else
+                {
+                    await WritePageAsync(pending, PageKind.NeedsDrive, authUri).ConfigureAwait(false);
+                    pending = null;
+                }
 
-        using var tokenDoc = await PostFormAsync(TokenUrl, new()
+                var (ctx, code) = await WaitForCodeAsync(listener, state, ct).ConfigureAwait(false);
+                pending = ctx;
+
+                using var tokenDoc = await PostFormAsync(TokenUrl, new()
+                {
+                    ["code"] = code,
+                    ["client_id"] = cfg.ClientId,
+                    ["client_secret"] = cfg.ClientSecret,
+                    ["redirect_uri"] = redirect,
+                    ["grant_type"] = "authorization_code",
+                    ["code_verifier"] = verifier,
+                }, ct).ConfigureAwait(false);
+                var tokens = GoogleTokenManager.FromResponse(tokenDoc.RootElement, null);
+
+                using var info = await GetUserInfoAsync(tokens.AccessToken, ct).ConfigureAwait(false);
+                var sub = info.RootElement.GetProperty("sub").GetString()!;
+                var email = info.RootElement.TryGetProperty("email", out var e) ? e.GetString() ?? "" : "";
+
+                var granted = tokenDoc.RootElement.TryGetProperty("scope", out var sc) ? sc.GetString() ?? "" : "";
+                if (!granted.Split(' ').Contains(DriveScope))
+                {
+                    if (attempt >= MaxConsentAttempts)
+                        throw new InvalidOperationException(
+                            "Google Drive access was not granted. Sign in again and tick the box that lets UniDrive see, edit, create and delete your Google Drive files.");
+                    loginHint = string.IsNullOrEmpty(email) ? null : email;
+                    continue; // show the explanation page and send the user back to Google
+                }
+                if (string.IsNullOrEmpty(tokens.RefreshToken))
+                    throw new InvalidOperationException("Google did not return a refresh token. Remove UniDrive at myaccount.google.com/permissions and sign in again.");
+
+                var account = new Account("gd_" + sub, ProviderKind.GoogleDrive, $"Google - {email}", email);
+                await store.SaveAsync(account.Id, JsonSerializer.Serialize(tokens), ct).ConfigureAwait(false);
+                await WritePageAsync(pending, PageKind.Success, null).ConfigureAwait(false);
+                pending = null;
+                return new GoogleDriveProvider(account, new GoogleTokenManager(cfg, store, account.Id, tokens));
+            }
+        }
+        finally
         {
-            ["code"] = code,
-            ["client_id"] = cfg.ClientId,
-            ["client_secret"] = cfg.ClientSecret,
-            ["redirect_uri"] = redirect,
-            ["grant_type"] = "authorization_code",
-            ["code_verifier"] = verifier,
-        }, ct).ConfigureAwait(false);
-        var granted = tokenDoc.RootElement.TryGetProperty("scope", out var sc) ? sc.GetString() ?? "" : "";
-        if (!granted.Split(' ').Contains("https://www.googleapis.com/auth/drive"))
-            throw new InvalidOperationException(
-                "Google Drive access was not granted. Sign in again and tick the box that lets UniDrive see, edit, create and delete your Google Drive files.");
-        var tokens = GoogleTokenManager.FromResponse(tokenDoc.RootElement, null);
-        if (string.IsNullOrEmpty(tokens.RefreshToken))
-            throw new InvalidOperationException("Google did not return a refresh token. Revoke UniDrive access in your Google account and sign in again.");
-
-        using var info = await GetUserInfoAsync(tokens.AccessToken, ct).ConfigureAwait(false);
-        var sub = info.RootElement.GetProperty("sub").GetString()!;
-        var email = info.RootElement.TryGetProperty("email", out var e) ? e.GetString() ?? "" : "";
-
-        var account = new Account("gd_" + sub, ProviderKind.GoogleDrive, $"Google - {email}", email);
-        await store.SaveAsync(account.Id, JsonSerializer.Serialize(tokens), ct).ConfigureAwait(false);
-        return new GoogleDriveProvider(account, new GoogleTokenManager(cfg, store, account.Id, tokens));
+            if (pending != null)
+                try { await WritePageAsync(pending, PageKind.Failed, null).ConfigureAwait(false); } catch { }
+        }
     }
 
     public static async Task<GoogleDriveProvider> LoadAsync(Account account, GoogleClientConfig cfg, ITokenStore store, CancellationToken ct)
@@ -76,7 +109,7 @@ public static class GoogleAuth
         return new GoogleDriveProvider(account, new GoogleTokenManager(cfg, store, account.Id, tokens));
     }
 
-    private static async Task<string> WaitForCodeAsync(HttpListener listener, string state, CancellationToken ct)
+    private static async Task<(HttpListenerContext Ctx, string Code)> WaitForCodeAsync(HttpListener listener, string state, CancellationToken ct)
     {
         using var reg = ct.Register(() => { try { listener.Stop(); } catch { } });
         while (true)
@@ -90,29 +123,50 @@ public static class GoogleAuth
             var err = q["error"];
             if (code == null && err == null)
             {
-                // e.g. favicon request
-                ctx.Response.StatusCode = 404;
+                ctx.Response.StatusCode = 404; // e.g. favicon request
                 ctx.Response.Close();
                 continue;
             }
-            bool stateOk = q["state"] == state;
-            bool ok = stateOk && code != null && err == null;
-            await WritePageAsync(ctx, ok, ok ? "You can close this tab and return to UniDrive."
-                : "Sign-in failed. You can close this tab and try again.").ConfigureAwait(false);
-            if (!stateOk) throw new InvalidOperationException("OAuth state mismatch.");
-            if (err != null) throw new InvalidOperationException("Google sign-in failed: " + err);
-            return code!;
+            if (q["state"] != state)
+            {
+                await WritePageAsync(ctx, PageKind.Failed, null).ConfigureAwait(false);
+                throw new InvalidOperationException("OAuth state mismatch.");
+            }
+            if (err != null)
+            {
+                await WritePageAsync(ctx, PageKind.Failed, null).ConfigureAwait(false);
+                throw new InvalidOperationException(err == "access_denied"
+                    ? "Sign-in was cancelled in the browser."
+                    : "Google sign-in failed: " + err);
+            }
+            return (ctx, code!);
         }
     }
 
-    private static async Task WritePageAsync(HttpListenerContext ctx, bool ok, string message)
+    private enum PageKind { Success, NeedsDrive, Failed }
+
+    private static async Task WritePageAsync(HttpListenerContext ctx, PageKind kind, string? retryUrl)
     {
+        var (title, color, body) = kind switch
+        {
+            PageKind.Success => ("Signed in", "#7ee2a8", "<p>You can close this tab and return to UniDrive.</p>"),
+            PageKind.NeedsDrive => ("One more step", "#ffd27a",
+                "<p>UniDrive needs access to your Google Drive files to show them in File Explorer.</p>" +
+                "<p>On the next screen, <b>tick the box next to Google Drive</b>, then click <b>Continue</b>.</p>" +
+                $"<a class=\"b\" href=\"{WebUtility.HtmlEncode(retryUrl)}\">Continue to Google</a>" +
+                "<p class=\"s\">Taking you there in a few seconds...</p>"),
+            _ => ("Sign-in didn't finish", "#ff8a8a", "<p>Close this tab and check the UniDrive window.</p>"),
+        };
+        var refresh = kind == PageKind.NeedsDrive
+            ? $"<meta http-equiv=\"refresh\" content=\"6;url={WebUtility.HtmlEncode(retryUrl)}\">" : "";
         var html = $$"""
-            <!doctype html><html><head><meta charset="utf-8"><title>UniDrive</title>
-            <style>html,body{height:100%;margin:0}body{background:#0f1115;color:#e6e8ee;font-family:Segoe UI,system-ui,sans-serif;display:flex;align-items:center;justify-content:center}
-            .c{text-align:center;padding:32px 40px;border:1px solid #262a33;border-radius:12px;background:#161920}
-            h1{font-size:20px;margin:0 0 8px;color:{{(ok ? "#7ee2a8" : "#ff8a8a")}}}p{margin:0;color:#9aa1b0}</style></head>
-            <body><div class="c"><h1>{{(ok ? "Signed in" : "Sign-in failed")}}</h1><p>{{message}}</p></div></body></html>
+            <!doctype html><html><head><meta charset="utf-8"><title>UniDrive</title>{{refresh}}
+            <style>html,body{height:100%;margin:0}body{background:#0f1115;color:#f2f2f2;font:16px/1.5 Segoe UI,system-ui,sans-serif;display:flex;align-items:center;justify-content:center}
+            .c{max-width:440px;text-align:center;padding:32px 40px;border:1px solid #2c313c;border-radius:12px;background:#161920}
+            h1{font-size:22px;margin:0 0 12px;color:{{color}}}p{margin:0 0 10px;color:#d0d4dc}b{color:#fff}
+            .b{display:inline-block;margin:10px 0;padding:10px 20px;border-radius:8px;background:#4f8ef7;color:#fff;text-decoration:none;font-weight:600}
+            .s{font-size:13px;color:#b8b8b8}</style></head>
+            <body><div class="c"><h1>{{title}}</h1>{{body}}</div></body></html>
             """;
         var bytes = Encoding.UTF8.GetBytes(html);
         ctx.Response.ContentType = "text/html; charset=utf-8";
