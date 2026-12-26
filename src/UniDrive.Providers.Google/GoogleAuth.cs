@@ -52,6 +52,10 @@ public static class GoogleAuth
             ["grant_type"] = "authorization_code",
             ["code_verifier"] = verifier,
         }, ct).ConfigureAwait(false);
+        var granted = tokenDoc.RootElement.TryGetProperty("scope", out var sc) ? sc.GetString() ?? "" : "";
+        if (!granted.Split(' ').Contains("https://www.googleapis.com/auth/drive"))
+            throw new InvalidOperationException(
+                "Google Drive access was not granted. Sign in again and tick the box that lets UniDrive see, edit, create and delete your Google Drive files.");
         var tokens = GoogleTokenManager.FromResponse(tokenDoc.RootElement, null);
         if (string.IsNullOrEmpty(tokens.RefreshToken))
             throw new InvalidOperationException("Google did not return a refresh token. Revoke UniDrive access in your Google account and sign in again.");
