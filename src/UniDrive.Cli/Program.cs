@@ -34,9 +34,9 @@ catch (FileNotFoundException ex) when (ex.FileName?.Contains("winfsp", StringCom
     Console.Error.WriteLine("WinFsp is not installed (winfsp-msil.dll / winfsp-x64.dll not found). Install it from https://winfsp.dev and try again.");
     return 1;
 }
-catch (FileNotFoundException ex) when (ex.Message.Contains("google_client", StringComparison.OrdinalIgnoreCase))
+catch (InvalidOperationException ex) when (ex.Message.Contains("Google OAuth client", StringComparison.Ordinal))
 {
-    Console.Error.WriteLine($"Google client configuration is missing: {ex.Message}");
+    Console.Error.WriteLine(ex.Message);
     return 1;
 }
 catch (Exception ex)

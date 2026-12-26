@@ -6,4 +6,6 @@
     <LangVersion>latest</LangVersion>
     <WinFspDir>$(MSBuildProgramFiles32)\WinFsp</WinFspDir>
   </PropertyGroup>
+  <!-- Developer-only OAuth app credentials, embedded at build time. Not committed. -->
+  <Import Project="$(MSBuildThisFileDirectory)app-credentials.props" Condition="Exists('$(MSBuildThisFileDirectory)app-credentials.props')" />
 </Project>

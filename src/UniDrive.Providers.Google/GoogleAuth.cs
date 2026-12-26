@@ -37,7 +37,7 @@ public static class GoogleAuth
             ["code_challenge"] = challenge,
             ["code_challenge_method"] = "S256",
             ["access_type"] = "offline",
-            ["prompt"] = "consent",
+            ["prompt"] = "select_account consent",
         });
         Process.Start(new ProcessStartInfo(authUri) { UseShellExecute = true });
 
