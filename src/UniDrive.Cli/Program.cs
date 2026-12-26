@@ -1,9 +1,6 @@
-using System.Runtime.CompilerServices;
 using UniDrive.Core;
-using UniDrive.Fs;
+using UniDrive.Engine;
 using UniDrive.Providers.Google;
-
-const long CacheMaxBytes = 10L * 1024 * 1024 * 1024;
 
 if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
 {
@@ -100,68 +97,43 @@ static async Task<int> Mount(string drive)
     }
     drive = char.ToUpperInvariant(drive[0]) + ":";
 
-    var store = new DpapiTokenStore(AppPaths.Tokens);
-    var index = new MetadataIndex(AppPaths.IndexDb);
-    GoogleClientConfig? cfg = null;
-    var cache = new BlockCache(AppPaths.Cache, CacheMaxBytes);
-
     using var cts = new CancellationTokenSource();
     Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 
-    var providers = new Dictionary<string, ICloudProvider>();
-    var indexers = new List<RemoteIndexer>();
-    foreach (var account in index.GetAccounts())
-    {
-        if (account.Kind != ProviderKind.GoogleDrive) continue;
-        try
-        {
-            cfg ??= GoogleClientConfig.Load();
-            var provider = await GoogleAuth.LoadAsync(account, cfg, store, cts.Token);
-            providers[account.Id] = provider;
-            var indexer = new RemoteIndexer(index, provider);
-            var name = account.DisplayName;
-            indexer.Log += m => Console.WriteLine($"[{name}] {m}");
-            Console.WriteLine($"Indexing {name}...");
-            await indexer.EnsureIndexedAsync(cts.Token);
-            indexers.Add(indexer);
-        }
-        catch (OperationCanceledException) { return 0; }
-        catch (Exception ex)
-        {
-            providers.Remove(account.Id);
-            Console.Error.WriteLine($"Skipping {account.DisplayName}: {ex.Message}");
-        }
-    }
-    if (providers.Count == 0)
-    {
-        Console.WriteLine("No usable accounts; mounting an empty drive. Run: unidrive login-google");
-    }
+    await using var engine = new DriveEngine { DriveLetterOverride = drive, ManageStartup = false };
+    engine.Log += Console.WriteLine;
 
-    DriveHost host;
-    try { host = MountHost(index, cache, providers, drive); }
-    catch (Exception ex) when (ex is FileNotFoundException or DllNotFoundException or TypeInitializationException)
+    // Print each account's state when it changes.
+    var printed = new Dictionary<string, string>();
+    engine.StateChanged += () =>
     {
-        Console.Error.WriteLine("WinFsp is not installed or could not be loaded. Install it from https://winfsp.dev and try again.");
-        Console.Error.WriteLine($"({ex.Message})");
+        lock (printed)
+        {
+            foreach (var a in engine.Accounts)
+            {
+                var line = a.State + (a.Message is null ? "" : $": {a.Message}");
+                if (printed.GetValueOrDefault(a.Account.Id) == line) continue;
+                printed[a.Account.Id] = line;
+                Console.WriteLine($"[{a.Account.DisplayName}] {line} ({a.ItemCount} items)");
+            }
+        }
+    };
+
+    await engine.StartAsync(cts.Token);
+    if (!engine.IsMounted)
+    {
+        Console.Error.WriteLine(engine.MountError ?? "Mount failed.");
         return 1;
     }
+    if (engine.Accounts.Count == 0)
+        Console.WriteLine("No accounts; mounting an empty drive. Run: unidrive login-google");
 
     Console.WriteLine($"Mounted on {drive}  (Ctrl+C to unmount)");
-    var pollers = indexers.Select(i => Task.Run(() => i.RunAsync(TimeSpan.FromSeconds(30), cts.Token))).ToList();
     try { await Task.Delay(Timeout.Infinite, cts.Token); }
     catch (OperationCanceledException) { }
 
     Console.WriteLine("Unmounting...");
-    host.Unmount();
-    try { await Task.WhenAll(pollers); } catch (OperationCanceledException) { } catch { }
+    await engine.StopAsync();
     Console.WriteLine("Done.");
     return 0;
-}
-
-[MethodImpl(MethodImplOptions.NoInlining)]
-static DriveHost MountHost(MetadataIndex index, BlockCache cache, IReadOnlyDictionary<string, ICloudProvider> providers, string drive)
-{
-    var host = new DriveHost(index, cache, providers);
-    host.Mount(drive);
-    return host;
 }
