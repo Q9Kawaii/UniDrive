@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\UniDrive.Core\UniDrive.Core.csproj" />
+    <Reference Include="winfsp-msil">
+      <HintPath>$(WinFspDir)\bin\winfsp-msil.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>
