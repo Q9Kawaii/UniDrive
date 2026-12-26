@@ -19,6 +19,17 @@ public interface ICloudProvider
 
     /// <summary>Read <paramref name="count"/> bytes starting at <paramref name="offset"/> (HTTP Range). Returns bytes actually read.</summary>
     Task<int> ReadRangeAsync(string remoteId, long offset, Memory<byte> buffer, CancellationToken ct);
+
+    /// <summary>
+    /// Like <see cref="ReadRangeAsync(string, long, Memory{byte}, CancellationToken)"/>, also reporting the
+    /// number of bytes placed in <paramref name="buffer"/> so far as data arrives.
+    /// </summary>
+    async Task<int> ReadRangeAsync(string remoteId, long offset, Memory<byte> buffer, Action<int> progress, CancellationToken ct)
+    {
+        var n = await ReadRangeAsync(remoteId, offset, buffer, ct).ConfigureAwait(false);
+        if (n > 0) progress(n);
+        return n;
+    }
 }
 
 /// <summary>Persists OAuth tokens (encrypted with DPAPI, CurrentUser scope).</summary>

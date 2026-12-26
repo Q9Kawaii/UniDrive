@@ -95,7 +95,10 @@ public sealed class GoogleDriveProvider : ICloudProvider
         return new ChangeSet(upserts, deleted, next ?? page);
     }
 
-    public async Task<int> ReadRangeAsync(string remoteId, long offset, Memory<byte> buffer, CancellationToken ct)
+    public Task<int> ReadRangeAsync(string remoteId, long offset, Memory<byte> buffer, CancellationToken ct) =>
+        ReadRangeAsync(remoteId, offset, buffer, static _ => { }, ct);
+
+    public async Task<int> ReadRangeAsync(string remoteId, long offset, Memory<byte> buffer, Action<int> progress, CancellationToken ct)
     {
         if (buffer.Length == 0) return 0;
         var url = Api + "files/" + Uri.EscapeDataString(remoteId) + "?alt=media&supportsAllDrives=false";
@@ -128,6 +131,7 @@ public sealed class GoogleDriveProvider : ICloudProvider
             int n = await stream.ReadAsync(buffer.Slice(total), ct).ConfigureAwait(false);
             if (n == 0) break;
             total += n;
+            progress(total);
         }
         return total;
     }

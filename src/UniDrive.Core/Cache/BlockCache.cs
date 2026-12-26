@@ -9,7 +9,22 @@ public sealed class BlockCache
 {
     private const int BlockSize = 1024 * 1024;
     private const int MaxRunBlocks = 8;
-    private const int MaxPrefetchBlocks = 4;
+    private const int MinWindowBlocks = 4;
+    private const int MaxWindowBlocks = 16;
+    private const int MaxPrefetchRequests = 2;
+    private const int MaxStreams = 4;
+    private const long SequentialSlack = 2L * BlockSize;
+
+    /// <summary>One sequential reader of a file (players often keep more than one position).</summary>
+    private sealed class SeqStream
+    {
+        public long Next;          // byte offset expected next
+        public long Consumed;      // bytes read sequentially so far
+        public int ReadBlock;      // last block read
+        public int Scheduled = -1; // highest block already requested ahead
+        public int Target = -1;    // read ahead up to this block
+        public int Window = MinWindowBlocks;
+    }
 
     private sealed class Entry
     {
@@ -24,8 +39,8 @@ public sealed class BlockCache
         public readonly Dictionary<int, TaskCompletionSource> InFlight = new();
         public int Users;                 // guarded by BlockCache._gate
         public long LastAccessTicks;      // Environment.TickCount64
-        public long NextSeqBlock = -1;    // guarded by Sync
-        public int SeqRuns;               // guarded by Sync
+        public readonly List<SeqStream> Streams = new(); // guarded by Sync, most recent last
+        public int Prefetches;            // guarded by Sync
         public bool SavePending;          // guarded by Sync
         public bool Removed;              // guarded by _gate
 
@@ -42,12 +57,29 @@ public sealed class BlockCache
     private long _total;
     private int _evicting;
 
-    public long MaxBytes { get; set; }
+    private readonly TransferTracker? _transfers;
+    private long _maxBytes;
 
-    public BlockCache(string cacheDir, long maxBytes)
+    public long MaxBytes
+    {
+        get => Interlocked.Read(ref _maxBytes);
+        set
+        {
+            Interlocked.Exchange(ref _maxBytes, value);
+            if (Interlocked.Read(ref _total) > value) StartEviction();
+        }
+    }
+
+    /// <summary>Approximate number of bytes currently held in the cache.</summary>
+    public long UsedBytes => Math.Max(0, Interlocked.Read(ref _total));
+
+    public BlockCache(string cacheDir, long maxBytes) : this(cacheDir, maxBytes, null) { }
+
+    public BlockCache(string cacheDir, long maxBytes, TransferTracker? transfers)
     {
         _dir = cacheDir;
-        MaxBytes = maxBytes;
+        _transfers = transfers;
+        _maxBytes = maxBytes;
         Directory.CreateDirectory(cacheDir);
         // Remove orphans (data without a map) left by crashes.
         foreach (var dat in Directory.EnumerateFiles(cacheDir, "*.dat"))
@@ -151,26 +183,7 @@ public sealed class BlockCache
                 }
             }
 
-            bool sequential;
-            lock (e.Sync)
-            {
-                sequential = e.NextSeqBlock == first || e.NextSeqBlock == first + 1 && offset % BlockSize != 0;
-                e.SeqRuns = sequential ? e.SeqRuns + 1 : 0;
-                e.NextSeqBlock = last + 1;
-            }
-            if (sequential && e.SeqRuns >= 1 && last + 1 < e.BlockCount)
-            {
-                var count = Math.Min(MaxPrefetchBlocks, 2 + e.SeqRuns / 2);
-                var from = last + 1;
-                var to = Math.Min(e.BlockCount - 1, from + count - 1);
-                lock (_gate) e.Users++;
-                _ = Task.Run(async () =>
-                {
-                    try { await PrefetchAsync(e, provider, item, from, to).ConfigureAwait(false); }
-                    catch { }
-                    finally { Release(e); }
-                });
-            }
+            TrackSequential(e, provider, item, offset, want);
             return want;
         }
         finally
@@ -179,12 +192,76 @@ public sealed class BlockCache
         }
     }
 
-    private async Task PrefetchAsync(Entry e, ICloudProvider p, RemoteItem item, int from, int to)
+    // Detects sequential reading and grows the read-ahead window as the reader keeps going.
+    private void TrackSequential(Entry e, ICloudProvider p, RemoteItem item, long offset, int count)
     {
-        var waits = StartFetches(e, p, item, from, to, CancellationToken.None, prefetch: true);
-        if (waits.Count > 0)
+        var end = offset + count;
+        SeqStream? stream;
+        lock (e.Sync)
         {
-            try { await Task.WhenAll(waits).ConfigureAwait(false); } catch { }
+            stream = e.Streams.FindLast(x => Math.Abs(offset - x.Next) <= SequentialSlack);
+            if (stream == null)
+            {
+                if (e.Streams.Count >= MaxStreams) e.Streams.RemoveAt(0);
+                e.Streams.Add(new SeqStream { Next = end, ReadBlock = (int)((end - 1) / BlockSize) });
+                return;
+            }
+            e.Streams.Remove(stream);
+            e.Streams.Add(stream);
+            if (end > stream.Next)
+            {
+                stream.Consumed += end - stream.Next;
+                stream.Next = end;
+                stream.ReadBlock = (int)((end - 1) / BlockSize);
+            }
+            if (stream.Consumed == 0) return;
+            var doublings = (int)Math.Min(2, stream.Consumed / (4L * BlockSize));
+            stream.Window = Math.Min(MaxWindowBlocks, MinWindowBlocks << doublings);
+            stream.Target = Math.Min(e.BlockCount - 1, stream.ReadBlock + stream.Window);
+        }
+        Pump(e, p, item, stream);
+    }
+
+    // Keeps up to MaxPrefetchRequests range requests running ahead of a reader. Never waits.
+    private void Pump(Entry e, ICloudProvider p, RemoteItem item, SeqStream stream)
+    {
+        while (true)
+        {
+            int from, to;
+            lock (e.Sync)
+            {
+                if (e.Prefetches >= MaxPrefetchRequests) return;
+                from = Math.Max(stream.Scheduled, stream.ReadBlock) + 1;
+                while (from <= stream.Target && (e.Has(from) || e.InFlight.ContainsKey(from))) from++;
+                stream.Scheduled = Math.Max(stream.Scheduled, from - 1);
+                if (from > stream.Target) return;
+                var chunk = Math.Min(MaxRunBlocks, stream.Window / 2);
+                // Avoid dribbling out tiny requests, except at the end of the file.
+                if (stream.Target - from + 1 < chunk && stream.Target < e.BlockCount - 1) return;
+                to = Math.Min(stream.Target, from + chunk - 1);
+                stream.Scheduled = to;
+                e.Prefetches++;
+            }
+            lock (_gate) e.Users++;
+            var waits = StartFetches(e, p, item, from, to, CancellationToken.None, prefetch: true);
+            var start = from;
+            _ = Task.Run(async () =>
+            {
+                var ok = false;
+                try { await Task.WhenAll(waits).ConfigureAwait(false); ok = true; }
+                catch { }
+                try
+                {
+                    lock (e.Sync)
+                    {
+                        e.Prefetches--;
+                        if (!ok) stream.Scheduled = Math.Min(stream.Scheduled, start - 1);
+                    }
+                    if (ok) Pump(e, p, item, stream);
+                }
+                catch { }
+                finally { Release(e); }
+            });
         }
     }
 
@@ -255,59 +332,91 @@ public sealed class BlockCache
         return waits;
     }
 
+    // Downloads one contiguous run of blocks, publishing each block as soon as it has arrived so a
+    // waiting reader does not have to wait for the whole run.
     private async Task FetchRunAsync(Entry e, ICloudProvider p, RemoteItem item, int s, int en,
         List<TaskCompletionSource> tcss, CancellationToken ct, bool prefetch)
     {
         Exception? error = null;
+        var next = s; // first block not yet published
+        Guid transfer = default;
         try
         {
             var off = (long)s * BlockSize;
             var len = (int)Math.Min((long)(en - s + 1) * BlockSize, e.Size - off);
+            transfer = _transfers?.Begin(item.AccountId, item.Name, len) ?? default;
             var buf = ArrayPool<byte>.Shared.Rent(len);
             try
             {
+                using var h = OpenData(e);
+                var reported = 0;
+
+                void Arrived(int have)
+                {
+                    if (have > reported)
+                    {
+                        _transfers?.Report(transfer, have - reported);
+                        reported = have;
+                    }
+                    while (next <= en)
+                    {
+                        var start = (next - s) * BlockSize;
+                        var stop = Math.Min(start + BlockSize, len);
+                        if (have < stop) break;
+                        RandomAccess.Write(h, buf.AsSpan(start, stop - start), off + start);
+                        var added = false;
+                        lock (e.Sync)
+                        {
+                            if (!e.Has(next)) added = true;
+                            e.Set(next);
+                            e.InFlight.Remove(next);
+                        }
+                        if (added) Interlocked.Add(ref _total, BlockSize);
+                        tcss[next - s].TrySetResult();
+                        next++;
+                    }
+                }
+
                 var got = 0;
                 while (got < len)
                 {
-                    var n = await p.ReadRangeAsync(item.RemoteId, off + got, buf.AsMemory(got, len - got), ct).ConfigureAwait(false);
+                    var before = got;
+                    var n = await p.ReadRangeAsync(item.RemoteId, off + got, buf.AsMemory(got, len - got),
+                        received => Arrived(before + received), ct).ConfigureAwait(false);
                     if (n <= 0) throw new IOException("Unexpected end of remote data");
                     got += n;
+                    Arrived(got);
                 }
-                using (var h = OpenData(e))
-                    RandomAccess.Write(h, buf.AsSpan(0, len), off);
             }
             finally
             {
                 ArrayPool<byte>.Shared.Return(buf);
             }
-            var added = 0;
-            lock (e.Sync)
-            {
-                for (var b = s; b <= en; b++)
-                {
-                    if (!e.Has(b)) added++;
-                    e.Set(b);
-                }
-            }
-            Interlocked.Add(ref _total, (long)added * BlockSize);
             ScheduleSave(e);
         }
         catch (Exception ex)
         {
             error = ex;
+            if (next > s) ScheduleSave(e);
+        }
+        finally
+        {
+            if (transfer != default) _transfers?.End(transfer);
         }
 
-        lock (e.Sync)
+        if (error != null)
         {
-            for (var b = s; b <= en; b++) e.InFlight.Remove(b);
+            lock (e.Sync)
+            {
+                for (var b = next; b <= en; b++) e.InFlight.Remove(b);
+            }
+            for (var b = next; b <= en; b++)
+            {
+                if (prefetch || error is OperationCanceledException) tcss[b - s].TrySetCanceled();
+                else tcss[b - s].TrySetException(error);
+            }
         }
-        foreach (var t in tcss)
-        {
-            if (error == null) t.TrySetResult();
-            else if (prefetch || error is OperationCanceledException) t.TrySetCanceled();
-            else t.TrySetException(error);
-        }
-        if (error == null && Interlocked.Read(ref _total) > MaxBytes) StartEviction();
+        if (Interlocked.Read(ref _total) > MaxBytes) StartEviction();
     }
 
     private void ScheduleSave(Entry e)
