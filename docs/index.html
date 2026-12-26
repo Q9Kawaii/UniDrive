@@ -5,123 +5,135 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>UniDrive: your Google Drive accounts as one Windows drive</title>
 <meta name="description" content="Free, open-source Windows app that shows several Google Drive accounts as one drive letter in File Explorer. Download v0.1 preview.">
-<meta name="theme-color" content="#0f1115">
+<meta name="theme-color" content="#0a0a0a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@500&family=Inter:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0f1115;--surface:#171a21;--line:#2b303b;--fg:#f4f6fa;--muted:#c3cad6;--accent:#4f8ef7;--ink:#07101f;--mark:#ffd23f}
+:root{--bg:#0a0a0a;--surface:#111;--line:#2a2a2a;--fg:#f2f0e9;--text:#ededed;--acc:#f5ff3d;--display:"Anton",Impact,"Arial Narrow",sans-serif;--mono:"IBM Plex Mono",Consolas,monospace}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 "Schibsted Grotesk","Segoe UI",system-ui,sans-serif}
-.wrap{width:100%;max-width:1112px;margin-left:auto;margin-right:auto;padding-left:16px;padding-right:16px}
-a{color:#8db7ff;text-underline-offset:3px}
-a:hover{color:#b5d0ff}
-:focus-visible{outline:3px solid var(--mark);outline-offset:3px}
-h1,h2,h3{line-height:1.12;letter-spacing:-.02em;margin:0;text-wrap:balance}
-h2{font-size:clamp(1.8rem,4vw,2.6rem);font-weight:800;margin-bottom:12px}
-h3{font-size:1.2rem;font-weight:700}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 Inter,"Segoe UI",system-ui,sans-serif}
+body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.wrap{width:100%;max-width:1180px;margin-left:auto;margin-right:auto;padding-left:16px;padding-right:16px}
+a{color:var(--fg);text-underline-offset:4px;text-decoration-thickness:2px}
+a:hover{color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+h1,h2,h3{font-family:var(--display);font-weight:400;text-transform:uppercase;line-height:1.04;margin:0;color:var(--fg);text-wrap:balance}
+h2{font-size:clamp(2.8rem,8vw,6.5rem);margin-bottom:20px}
+h3{font-size:clamp(1.5rem,2.6vw,2rem);letter-spacing:.01em}
 p{margin:0}
-.lead{color:var(--muted);max-width:62ch}
-header{display:flex;justify-content:space-between;align-items:center;padding-top:14px;padding-bottom:14px}
-header b{font-size:1.15rem;font-weight:800}
+.lead{max-width:60ch}
+.label{font:500 .8rem/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;border-bottom:2px solid var(--fg);padding-bottom:10px;margin-bottom:28px}
+
+header{display:flex;justify-content:space-between;align-items:center;padding-top:10px;padding-bottom:10px}
+header b{font:400 1.6rem/1 var(--display);text-transform:uppercase;letter-spacing:.03em}
 header nav{display:flex;gap:4px}
-header nav a{color:var(--fg);text-decoration:none;padding:9px 10px;border-radius:8px}
-header nav a:hover{background:var(--surface);color:var(--fg)}
-section{padding-top:80px;padding-bottom:16px;scroll-margin-top:8px}
+header nav a{font:500 .8rem/1 var(--mono);text-transform:uppercase;letter-spacing:.1em;text-decoration:none;padding:14px 10px;border:2px solid transparent}
+header nav a:hover{border-color:var(--fg);color:var(--fg)}
 
-.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:48px;align-items:center;padding-top:56px}
-.hero h1{font-size:clamp(3rem,7vw,5rem);font-weight:800}
-.pitch{font-size:1.3rem;margin:14px 0 28px;max-width:30ch}
-.actions{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center}
-.btn{display:inline-block;background:var(--accent);color:var(--ink);font-weight:700;font-size:1.1rem;text-decoration:none;padding:15px 26px;border-radius:10px;transition:transform .15s,background .15s}
-.btn:hover{background:#74a7fa;color:var(--ink);transform:translateY(-2px)}
-.btn:active{transform:translateY(0)}
-.second{display:inline-block;padding:10px 0}
-.meta{font-size:.92rem;color:var(--muted);margin-top:14px}
+.stage{position:relative;overflow:hidden;min-height:calc(100vh - 68px);min-height:calc(100svh - 68px);display:flex;align-items:center;border-top:14px solid #000;border-bottom:14px solid #000;box-shadow:inset 0 2px 0 var(--fg),inset 0 -2px 0 var(--fg);
+  background:linear-gradient(90deg,rgba(242,240,233,.06) 1px,transparent 1px) 0 0/8.333% 100%,#0a0a0a}
+.stage:before{content:"";position:absolute;inset:-40%;background:radial-gradient(35% 30% at 68% 45%,rgba(120,150,190,.3),transparent 70%),linear-gradient(105deg,transparent 42%,rgba(242,240,233,.09) 50%,transparent 58%)}
+.hero{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:48px;align-items:center;padding-top:48px;padding-bottom:48px}
+.hero h1{font-size:clamp(5rem,14vw,11.5rem);line-height:.95}
+.hero .label{margin-bottom:22px}
+.pitch{font-size:1.3rem;margin:18px 0 32px;max-width:30ch}
+.actions{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center}
+.btn{display:inline-block;background:var(--acc);color:#0a0a0a;border:3px solid var(--fg);box-shadow:8px 8px 0 var(--fg);font:400 1.5rem/1.2 var(--display);text-transform:uppercase;letter-spacing:.03em;text-decoration:none;text-align:center;padding:16px 28px;transition:transform .12s,box-shadow .12s}
+.btn:hover{color:#0a0a0a;transform:translate(4px,4px);box-shadow:4px 4px 0 var(--fg)}
+.btn:active{transform:translate(8px,8px);box-shadow:0 0 0 var(--fg)}
+.second{display:inline-block;padding:10px 0;font:500 .9rem var(--mono);text-transform:uppercase}
+.meta{font:500 .8rem/1.6 var(--mono);text-transform:uppercase;margin-top:28px}
 
-.win{background:#1c1f26;border:1px solid #3a404d;border-radius:12px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.5);font-size:.9rem}
-.bar{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;background:#252a33}
-.bar i{font-style:normal;color:#9aa3b2;letter-spacing:6px}
-.path{margin:10px 12px;padding:6px 12px;background:#12141a;border:1px solid var(--line);border-radius:6px;color:var(--muted)}
-.panes{display:grid;grid-template-columns:150px minmax(0,1fr);border-top:1px solid var(--line);min-height:230px}
+.win{background:#121317;border:3px solid var(--fg);box-shadow:0 0 90px rgba(150,180,230,.28),14px 14px 0 #000;font-size:.92rem}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:2px solid var(--fg);font-family:var(--mono)}
+.bar i{font-style:normal;letter-spacing:6px}
+.path{margin:12px;padding:7px 12px;border:1px solid #555;font:500 .8rem/1.5 var(--mono)}
+.panes{display:grid;grid-template-columns:150px minmax(0,1fr);border-top:2px solid var(--fg);min-height:270px}
 .panes ul{list-style:none;margin:0;padding:10px}
-.side{border-right:1px solid var(--line);color:var(--muted)}
-.side li{padding:4px 8px;border-radius:5px;white-space:nowrap}
-.side .on{background:#2a3a5c;color:var(--fg)}
-.files li{display:flex;gap:12px;align-items:center;padding:10px 8px;border-radius:6px;min-width:0}
-.files li:hover{background:#262d3b}
+.side{border-right:2px solid var(--fg)}
+.side li{padding:5px 8px;white-space:nowrap}
+.side .on{background:var(--fg);color:#0a0a0a}
+.files li{display:flex;gap:12px;align-items:center;padding:13px 8px;min-width:0;border-bottom:1px solid var(--line)}
+.files li:hover{background:#22242b}
 .files span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.folder{flex:none;width:30px;height:21px;margin-top:4px;background:#f2c14e;border-radius:2px 4px 4px 4px;position:relative}
-.folder:before{content:"";position:absolute;left:0;top:-4px;width:13px;height:5px;background:#d9a531;border-radius:3px 3px 0 0}
+.folder{flex:none;width:30px;height:21px;margin-top:4px;background:#d9d5c8;position:relative}
+.folder:before{content:"";position:absolute;left:0;top:-4px;width:13px;height:4px;background:#d9d5c8}
 
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:28px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px}
-.card p{color:var(--muted);margin-top:8px}
-.note{margin-top:18px;padding:16px 20px;border:1px solid #7a6420;background:#2a2412;border-radius:12px}
+section{padding-top:120px;padding-bottom:16px;scroll-margin-top:8px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:2px solid var(--fg);border-left:2px solid var(--fg);margin-top:28px}
+.card{border-right:2px solid var(--fg);border-bottom:2px solid var(--fg);padding:26px 22px 32px}
+.card p{margin-top:12px}
+.note{margin-top:24px;padding:18px 20px;border:3px solid var(--fg);border-left-width:14px}
 
-.steps{list-style:none;margin:32px 0 0;padding:0;counter-reset:s}
-.steps>li{counter-increment:s;position:relative;padding:0 0 48px 60px}
-.steps>li:before{content:counter(s);position:absolute;left:0;top:-4px;width:40px;height:40px;border-radius:50%;background:var(--accent);color:var(--ink);font-weight:800;display:grid;place-items:center}
-.steps>li:not(:last-child):after{content:"";position:absolute;left:19px;top:44px;bottom:8px;width:2px;background:var(--line)}
-.steps h3{margin-bottom:8px}
-.steps p{color:var(--muted);max-width:68ch}
-.steps p+p{margin-top:10px}
-.steps strong{color:var(--fg)}
+.steps{list-style:none;margin:40px 0 0;padding:0;counter-reset:s;border-top:2px solid var(--fg)}
+.steps>li{counter-increment:s;display:grid;grid-template-columns:190px minmax(0,1fr);gap:0 24px;padding:40px 0 48px;border-bottom:2px solid var(--fg)}
+.steps>li:before{content:"0" counter(s);grid-column:1;grid-row:1/span 9;font:400 clamp(5rem,11vw,9rem)/1 var(--display);color:transparent;-webkit-text-stroke:2px var(--fg)}
+.steps>li>*{grid-column:2;min-width:0}
+.steps h3{margin-bottom:14px}
+.steps p{max-width:66ch}
+.steps p+p{margin-top:12px}
+.steps strong{color:#fff}
 
-.shot{margin:20px 0 0;max-width:960px}
-.frame{position:relative;display:block;line-height:0}
-.frame img{width:100%;height:auto;border-radius:12px;border:1px solid #3a404d}
-.hl{position:absolute;border:3px solid var(--mark);border-radius:8px;pointer-events:none;animation:pulse 1.6s ease-out infinite}
-.hl.soft{border-width:2px;border-color:rgba(255,210,63,.75);animation:none}
-.tag{position:absolute;background:var(--mark);color:#1a1400;font-weight:800;font-size:clamp(.7rem,1.6vw,1rem);line-height:1.2;padding:.45em .8em;border-radius:6px;white-space:nowrap;pointer-events:none}
+.shot{margin-top:28px}
+.frame{position:relative;display:block;line-height:0;outline:2px solid var(--fg)}
+.frame img{width:100%;height:auto}
+.hl{position:absolute;border:4px solid var(--acc);pointer-events:none;animation:pulse 2s ease-in-out infinite}
+.hl.soft{border-width:2px;animation:none}
+.tag{position:absolute;background:var(--acc);color:#0a0a0a;font:400 clamp(.85rem,1.7vw,1.2rem)/1.2 var(--display);letter-spacing:.05em;text-transform:uppercase;padding:.4em .8em;white-space:nowrap;pointer-events:none}
 .tag:after{content:"";position:absolute;border:7px solid transparent}
-.tag.up:after{left:50%;margin-left:-7px;bottom:100%;border-bottom-color:var(--mark)}
-.tag.down:after{right:10px;top:100%;border-top-color:var(--mark)}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,210,63,.75)}100%{box-shadow:0 0 0 14px rgba(255,210,63,0)}}
-.zoom{display:none;position:relative;overflow:hidden;border-radius:10px;outline:1px solid #3a404d;line-height:0}
+.tag.up:after{left:50%;margin-left:-7px;bottom:100%;border-bottom-color:var(--acc)}
+.tag.down:after{right:10px;top:100%;border-top-color:var(--acc)}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(245,255,61,.55)}50%{box-shadow:0 0 0 7px rgba(245,255,61,.3)}}
+.zoom{display:none;position:relative;overflow:hidden;outline:2px solid var(--fg);line-height:0}
 .zoom img{position:absolute;max-width:none;height:auto}
 .z1{aspect-ratio:460/92}.z1 img{width:241.96%;left:-125.87%;top:-247.8%}
 .z2{aspect-ratio:480/66}.z2 img{width:223.54%;left:-113.54%;top:-580.3%}
 
-.faq{margin-top:24px;max-width:780px}
-details{border-bottom:1px solid var(--line)}
-summary{cursor:pointer;font-weight:700;padding:18px 36px 18px 0;list-style:none;position:relative}
+.faq{margin-top:32px;border-top:2px solid var(--fg)}
+details{border-bottom:2px solid var(--fg)}
+summary{cursor:pointer;font-weight:700;font-size:1.15rem;padding:22px 44px 22px 0;list-style:none;position:relative}
 summary::-webkit-details-marker{display:none}
-summary:after{content:"+";position:absolute;right:6px;top:14px;font-size:1.5rem;color:var(--accent)}
+summary:after{content:"+";position:absolute;right:6px;top:14px;font:400 2rem/1.3 var(--mono)}
 details[open] summary:after{content:"\2212"}
-details p{color:var(--muted);padding-bottom:18px}
+details p{padding-bottom:22px;max-width:68ch}
 
-.close{margin-top:80px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:40px 24px;text-align:center}
-.close p{color:var(--muted);margin-bottom:22px}
-footer{margin-top:64px;border-top:1px solid var(--line);padding-top:16px;padding-bottom:28px;display:flex;flex-wrap:wrap;gap:6px 24px;color:var(--muted);font-size:.95rem}
+.close{margin-top:130px;border-top:14px solid #000;border-bottom:14px solid #000;box-shadow:inset 0 2px 0 var(--fg),inset 0 -2px 0 var(--fg);text-align:center;padding:80px 0;background:radial-gradient(60% 80% at 50% 110%,rgba(120,150,190,.28),transparent 70%)}
+.close p{font:500 .8rem/1.6 var(--mono);text-transform:uppercase;margin-bottom:34px}
+footer{padding-top:16px;padding-bottom:28px;display:flex;flex-wrap:wrap;gap:6px 24px;font:500 .85rem/1.6 var(--mono)}
 footer a{display:inline-block;padding:10px 0}
 footer span{padding:10px 0;margin-left:auto}
 
 @media(max-width:860px){
-  .hero{grid-template-columns:minmax(0,1fr);padding-top:32px;gap:36px}
+  .hero{grid-template-columns:minmax(0,1fr);gap:44px}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .steps>li{grid-template-columns:minmax(0,1fr)}
+  .steps>li:before{grid-row:auto;font-size:5rem;margin-bottom:12px}
+  .steps>li>*{grid-column:1}
 }
 @media(max-width:700px){
-  section{padding-top:56px}
+  section{padding-top:80px}
+  .stage{min-height:0}
   .grid{grid-template-columns:minmax(0,1fr)}
-  .btn{width:100%;text-align:center}
+  .btn{width:100%}
   .panes{grid-template-columns:minmax(0,1fr);min-height:0}
   .side{display:none}
-  .steps>li{padding-left:0}
-  .steps>li:before{position:static;margin-bottom:10px}
-  .steps>li:after{display:none}
   .shot .frame .tag{display:none}
   .shot .hl{border-width:2px}
-  .zoom{display:block;margin-top:10px}
-  .zoom .tag{font-size:.7rem}
+  .zoom{display:block;margin-top:12px}
+  .zoom .tag{font-size:.75rem}
   header nav a.opt{display:none}
   footer span{margin-left:0}
 }
 @media(prefers-reduced-motion:no-preference){
-  .hero>*{animation:in .5s ease-out both}
-  .hero>*+*{animation-delay:.12s}
-  @keyframes in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  .stage:before{animation:sweep 16s ease-in-out infinite alternate}
+  @keyframes sweep{from{transform:translateX(-12%)}to{transform:translateX(12%)}}
+  .hero>*{animation:in 1s cubic-bezier(.2,.7,.2,1) both}
+  .hero>*+*{animation-delay:.25s}
+  @keyframes in{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+  .wait{opacity:0;transform:translateY(48px)}
+  .seen{transition:opacity .8s,transform .8s cubic-bezier(.2,.7,.2,1)}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hl{animation:none}.btn{transition:none}}
 </style>
@@ -137,8 +149,10 @@ footer span{padding:10px 0;margin-left:auto}
 </header>
 
 <main>
+<div class="stage">
 <div class="wrap hero">
   <div>
+    <p class="label">01 / Download</p>
     <h1>UniDrive</h1>
     <p class="pitch">All your Google Drive accounts as one drive in Windows File Explorer.</p>
     <div class="actions">
@@ -159,8 +173,10 @@ footer span{padding:10px 0;margin-left:auto}
     </div>
   </div>
 </div>
+</div>
 
 <section id="features" class="wrap">
+  <p class="label">02 / Features</p>
   <h2>One drive letter for every account</h2>
   <div class="grid">
     <div class="card"><h3>A folder per account</h3><p>Add your work and personal accounts. Each gets its own folder inside U:.</p></div>
@@ -174,6 +190,7 @@ footer span{padding:10px 0;margin-left:auto}
 </section>
 
 <section id="setup" class="wrap">
+  <p class="label">03 / Setup</p>
   <h2>Set up in 2 minutes</h2>
   <p class="lead">Two screens from Google need your attention: a warning with a small link, and a checkbox. Both are marked below.</p>
   <ol class="steps">
@@ -197,12 +214,12 @@ footer span{padding:10px 0;margin-left:auto}
         <a class="frame" href="img/step-unverified.png" aria-label="Open the warning screenshot full size">
           <img src="img/step-unverified.png" width="1113" height="505" loading="lazy" alt="Google warning screen titled Google hasn't verified this app, with the Go to UniDrive (unsafe) link inside a red box">
           <span class="hl" style="left:55.8%;top:56%;width:16.2%;height:5.2%"></span>
-          <span class="tag up" style="left:63.9%;top:65%;transform:translateX(-50%)">Click here</span>
+          <span class="tag up" style="left:63.9%;top:65%;transform:translateX(-50%)">Click this</span>
         </a>
         <div class="zoom z1" aria-hidden="true">
           <img src="img/step-unverified.png" width="1113" height="505" loading="lazy" alt="">
           <span class="hl" style="left:10.4%;top:60%;width:36.5%;height:23%"></span>
-          <span class="tag" style="left:52%;top:59%">Click here</span>
+          <span class="tag" style="left:52%;top:59%">Click this</span>
         </div>
       </div>
     </li>
@@ -214,13 +231,14 @@ footer span{padding:10px 0;margin-left:auto}
         <a class="frame" href="img/step-checkbox.png" aria-label="Open the permission screenshot full size">
           <img src="img/step-checkbox.png" width="1073" height="879" loading="lazy" alt="Google permission screen with the Google Drive files checkbox ticked and a Continue button at the bottom right">
           <span class="hl" style="left:91.6%;top:44.6%;width:3.4%;height:3.6%"></span>
-          <span class="tag down" style="right:4.6%;top:38.6%">Tick this box</span>
+          <span class="tag down" style="right:4.6%;top:38.6%">Tick this</span>
           <span class="hl soft" style="left:73.4%;top:88.8%;width:21.1%;height:4.8%"></span>
           <span class="tag down" style="right:5.8%;top:82.8%">Then Continue</span>
         </a>
         <div class="zoom z2" aria-hidden="true">
           <img src="img/step-checkbox.png" width="1073" height="879" loading="lazy" alt="">
           <span class="hl" style="left:92%;top:18%;width:6.4%;height:47%"></span>
+          <span class="tag" style="right:10%;top:52%">Tick this</span>
         </div>
       </div>
     </li>
@@ -232,6 +250,7 @@ footer span{padding:10px 0;margin-left:auto}
 </section>
 
 <section id="faq" class="wrap">
+  <p class="label">04 / FAQ</p>
   <h2>Questions</h2>
   <div class="faq">
     <details><summary>Is it safe?</summary><p>UniDrive is open source, so anyone can read what it does. It has no server of its own: your files travel only between your PC and Google. Sign-in tokens are encrypted on your PC with Windows DPAPI.</p></details>
@@ -257,5 +276,15 @@ footer span{padding:10px 0;margin-left:auto}
   <a href="https://github.com/Q9Kawaii/UniDrive">GitHub</a>
   <span>Not affiliated with Google or Microsoft.</span>
 </footer>
+<script>
+if('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){
+    if(e.isIntersecting){e.target.classList.add('seen');e.target.classList.remove('wait');io.unobserve(e.target)}
+  })},{rootMargin:'0px 0px -8% 0px'});
+  document.querySelectorAll('section h2,.card,.note,.steps>li,.faq,.close h2').forEach(function(el){
+    if(el.getBoundingClientRect().top>innerHeight){el.classList.add('wait');io.observe(el)}
+  });
+}
+</script>
 </body>
 </html>
