@@ -62,6 +62,12 @@ public partial class App : Application
         }
 #endif
 
+        if (!WinFsp.EnsureInstalled())
+        {
+            Shutdown();
+            return;
+        }
+
         try
         {
             _engine = new DriveEngine();
