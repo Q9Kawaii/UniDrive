@@ -124,7 +124,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             await Task.Run(() => _engine.StartAsync(ct), ct);
             _started = true;
-            Settings.MarkReady();
+            await _dispatcher.InvokeAsync(Settings.MarkReady);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -236,6 +236,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void Refresh()
     {
+        if (!_dispatcher.CheckAccess()) { _dispatcher.BeginInvoke(Refresh); return; }
         if (_disposed) return;
         try
         {
