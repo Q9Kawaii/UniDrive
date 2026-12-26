@@ -8,6 +8,10 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <WinFspDir>$(MSBuildProgramFiles32)\WinFsp</WinFspDir>
   </PropertyGroup>
+  <!-- Keeps symbols inside the binaries so publishing gives a single file. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
   <!-- Developer-only OAuth app credentials, embedded at build time. Not committed. -->
   <Import Project="$(MSBuildThisFileDirectory)app-credentials.props" Condition="Exists('$(MSBuildThisFileDirectory)app-credentials.props')" />
 </Project>

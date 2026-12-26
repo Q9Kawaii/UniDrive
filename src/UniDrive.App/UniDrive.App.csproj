@@ -6,6 +6,24 @@
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>UniDrive</AssemblyName>
   </PropertyGroup>
+  <!-- Release builds ship as one self-contained exe attached to a GitHub release. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <!-- winfsp-msil can't work from inside the bundle; see Infrastructure/BundledLibraries.cs. -->
+  <ItemGroup Condition="'$(Configuration)' == 'Release'">
+    <EmbeddedResource Include="$(WinFspDir)\bin\winfsp-msil.dll" LogicalName="winfsp-msil.dll" />
+  </ItemGroup>
+  <Target Name="KeepWinFspOutOfBundle" AfterTargets="ResolveAssemblyReferences" Condition="'$(Configuration)' == 'Release'">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" Condition="'%(Filename)' == 'winfsp-msil'" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <!-- WinForms is only used for the tray icon; keep its names from clashing with WPF. -->
     <Using Remove="System.Windows.Forms" />
