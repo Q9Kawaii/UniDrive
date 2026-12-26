@@ -1,4 +1,4 @@
-
+﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
@@ -10,6 +10,12 @@ EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "UniDrive.Fs", "src\UniDrive.Fs\UniDrive.Fs.csproj", "{A1000000-0000-4000-8000-000000000003}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "UniDrive.Cli", "src\UniDrive.Cli\UniDrive.Cli.csproj", "{A1000000-0000-4000-8000-000000000004}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{8A49D425-1425-49B4-8AFF-62990354E863}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UniDrive.Engine", "src\UniDrive.Engine\UniDrive.Engine.csproj", "{1FA8D513-6AAF-4931-AE94-E04AAE8D4980}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UniDrive.App", "src\UniDrive.App\UniDrive.App.csproj", "{8EE42877-9F50-4FE4-9752-434C9A792BE1}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -33,8 +39,20 @@ Global
 		{A1000000-0000-4000-8000-000000000004}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A1000000-0000-4000-8000-000000000004}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A1000000-0000-4000-8000-000000000004}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1FA8D513-6AAF-4931-AE94-E04AAE8D4980}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1FA8D513-6AAF-4931-AE94-E04AAE8D4980}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1FA8D513-6AAF-4931-AE94-E04AAE8D4980}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1FA8D513-6AAF-4931-AE94-E04AAE8D4980}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8EE42877-9F50-4FE4-9752-434C9A792BE1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8EE42877-9F50-4FE4-9752-434C9A792BE1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8EE42877-9F50-4FE4-9752-434C9A792BE1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8EE42877-9F50-4FE4-9752-434C9A792BE1}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{1FA8D513-6AAF-4931-AE94-E04AAE8D4980} = {8A49D425-1425-49B4-8AFF-62990354E863}
+		{8EE42877-9F50-4FE4-9752-434C9A792BE1} = {8A49D425-1425-49B4-8AFF-62990354E863}
 	EndGlobalSection
 EndGlobal
