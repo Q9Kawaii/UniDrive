@@ -10,7 +10,8 @@ Mount multiple Google Drive and OneDrive accounts as a single drive letter in Wi
 - Tokens protected with Windows DPAPI, no backend server
 
 ## Status
-Step 1: single Google account, read-only (in progress)
+Step 1: single Google account, read-only — done
+Step 2: tray app with Add account (next)
 
 ## Requirements
 - Windows 10/11, .NET 8 SDK
