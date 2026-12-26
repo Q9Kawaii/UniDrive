@@ -47,6 +47,21 @@ public partial class App : Application
             return;
         }
 
+#if !DEBUG
+        if (Install.IsSingleFile && !Install.IsRunningInstalled && Install.TryInstall())
+        {
+            // Let go of the single-instance lock so the installed copy can take it.
+            _instance.Dispose();
+            _instance = null;
+            if (Install.TryLaunchInstalled(e.Args))
+            {
+                Shutdown();
+                return;
+            }
+            _instance = new SingleInstance(TimeSpan.Zero);
+        }
+#endif
+
         try
         {
             _engine = new DriveEngine();
