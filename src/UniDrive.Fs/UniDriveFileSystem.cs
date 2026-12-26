@@ -48,60 +48,24 @@ public sealed class UniDriveFileSystem : FileSystemBase
     /// <summary>Make an account's provider available to reads (and show its folder).</summary>
     public void AddProvider(string accountId, ICloudProvider provider) => _providers[accountId] = provider;
 
+    /// <summary>Stop serving reads for an account.</summary>
     public void RemoveProvider(string accountId) => _providers.TryRemove(accountId, out _);
 
     // ---- naming -------------------------------------------------------------------------
 
-    private static string Sanitize(string name)
-    {
-        var invalid = new HashSet<char>(Path.GetInvalidFileNameChars()) { '\\', '/', ':', '*', '?', '"', '<', '>', '|' };
-        var chars = name.Select(c => invalid.Contains(c) || c < 32 ? '_' : c).ToArray();
-        var s = new string(chars).TrimEnd(' ', '.');
-        return s.Length == 0 ? "_" : s;
-    }
-
-    private static string WithSuffix(string name, int n)
-    {
-        var ext = Path.GetExtension(name);
-        var stem = ext.Length > 0 && ext.Length < name.Length ? name[..^ext.Length] : name;
-        if (ext.Length == name.Length) { stem = name; ext = ""; }
-        return $"{stem} ({n}){ext}";
-    }
-
-    /// <summary>Deterministically assign unique display names (case-insensitive) to (key, name) pairs.</summary>
-    private static List<(string Key, string Display)> Disambiguate(IEnumerable<(string Key, string Name)> entries)
-    {
-        var ordered = entries
-            .Select(e => (e.Key, Name: Sanitize(e.Name)))
-            .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(e => e.Key, StringComparer.Ordinal)
-            .ToList();
-        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var result = new List<(string, string)>(ordered.Count);
-        // Names that are unique as-is keep their name; duplicates get suffixes after the first.
-        foreach (var e in ordered)
-        {
-            var display = e.Name;
-            var n = 2;
-            while (!used.Add(display)) display = WithSuffix(e.Name, n++);
-            result.Add((e.Key, display));
-        }
-        return result;
-    }
-
+    // Every indexed account is listed, whether or not its provider is currently available.
     private List<(Account Account, string Display)> VisibleAccounts()
     {
-        var accounts = _index.GetAccounts().Where(a => _providers.ContainsKey(a.Id)).ToList();
-        var map = accounts.ToDictionary(a => a.Id);
-        return Disambiguate(accounts.Select(a => (a.Id, a.DisplayName)))
-            .Select(d => (map[d.Key], d.Display)).ToList();
+        var accounts = _index.GetAccounts();
+        var names = FolderNames.ForAccounts(accounts);
+        return accounts.Select(a => (a, names[a.Id])).ToList();
     }
 
     private List<(RemoteItem Item, string Display)> ListFolder(string accountId, string folderRemoteId)
     {
         var children = _index.GetChildren(accountId, folderRemoteId).ToList();
         var map = children.ToDictionary(c => c.RemoteId);
-        return Disambiguate(children.Select(c => (c.RemoteId, c.Name)))
+        return FolderNames.Disambiguate(children.Select(c => (c.RemoteId, c.Name)))
             .Select(d => (map[d.Key], d.Display)).ToList();
     }
 
