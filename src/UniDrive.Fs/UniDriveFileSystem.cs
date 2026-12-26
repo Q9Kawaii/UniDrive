@@ -40,7 +40,9 @@ public sealed class UniDriveFileSystem : FileSystemBase
         _index = index;
         _cache = cache;
         _providers = new ConcurrentDictionary<string, ICloudProvider>(providers);
-        _security = StringToSecurityDescriptor(SecuritySddl);
+        var sd = new System.Security.AccessControl.RawSecurityDescriptor(SecuritySddl);
+        _security = new byte[sd.BinaryLength];
+        sd.GetBinaryForm(_security, 0);
     }
 
     /// <summary>Make an account's provider available to reads (and show its folder).</summary>
@@ -179,11 +181,10 @@ public sealed class UniDriveFileSystem : FileSystemBase
         host.FileInfoTimeout = 1000;
         host.CaseSensitiveSearch = false;
         host.CasePreservedNames = true;
-        host.UnicodePath = true;
+        host.UnicodeOnDisk = true;
         host.PersistentAcls = false;
         host.ReparsePoints = false;
         host.PostCleanupWhenModifiedOnly = true;
-        host.ReadOnlyVolume = true;
         host.VolumeCreationTime = _volumeCreated;
         host.VolumeSerialNumber = 0x554E4944; // "UNID"
         host.FileSystemName = "UniDrive";
