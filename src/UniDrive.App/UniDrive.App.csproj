@@ -7,6 +7,11 @@
     <AssemblyName>UniDrive</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <!-- WinForms is only used for the tray icon; keep its names from clashing with WPF. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\UniDrive.Engine\UniDrive.Engine.csproj" />
   </ItemGroup>
 </Project>
