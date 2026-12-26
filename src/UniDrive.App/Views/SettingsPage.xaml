@@ -1,0 +1,49 @@
+<UserControl x:Class="UniDrive.App.Views.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="24" DataContext="{Binding Settings}">
+            <TextBlock Text="Settings" Style="{StaticResource Title}" Margin="0,0,0,14"/>
+
+            <Border Style="{StaticResource Card}" Background="{StaticResource ErrorBackgroundBrush}"
+                    BorderBrush="{StaticResource DangerBrush}"
+                    Visibility="{Binding HasMountError, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <TextBlock Text="The drive couldn't be opened" FontSize="16" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding MountError}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Drive letter" FontWeight="SemiBold"/>
+                    <TextBlock Text="The letter your drive uses in File Explorer." Style="{StaticResource Secondary}" Margin="0,4,0,10"/>
+                    <ComboBox ItemsSource="{Binding DriveLetters}" SelectedItem="{Binding DriveLetter}"
+                              Width="120" HorizontalAlignment="Left" MaxDropDownHeight="260"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Cache size" FontWeight="SemiBold"/>
+                    <TextBlock Style="{StaticResource Secondary}" Margin="0,4,0,10"
+                               Text="Space on this PC for recently used files, so they open faster."/>
+                    <WrapPanel>
+                        <ComboBox ItemsSource="{Binding CacheOptions}" SelectedItem="{Binding Cache}" Width="120" Margin="0,0,16,0"/>
+                        <TextBlock Text="{Binding CacheUsed}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                        <Button Content="Clear cache" Command="{Binding ClearCacheCommand}"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <CheckBox Content="Start UniDrive when Windows starts" IsChecked="{Binding StartWithWindows}"/>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource PrimaryButton}" MinWidth="110"/>
+                <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Margin="14,0,0,0" MaxWidth="420" TextWrapping="Wrap"/>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
