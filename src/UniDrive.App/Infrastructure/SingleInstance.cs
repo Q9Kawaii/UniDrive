@@ -10,14 +10,26 @@ internal sealed class SingleInstance : IDisposable
     private readonly EventWaitHandle _show;
     private RegisteredWaitHandle? _registration;
 
-    public SingleInstance()
+    public SingleInstance(TimeSpan wait)
     {
         _show = new EventWaitHandle(false, EventResetMode.AutoReset, EventName);
         _mutex = new Mutex(true, MutexName, out var createdNew);
-        IsFirst = createdNew;
+        IsFirst = createdNew || (wait > TimeSpan.Zero && TryAcquire(wait));
     }
 
     public bool IsFirst { get; }
+
+    private bool TryAcquire(TimeSpan wait)
+    {
+        try
+        {
+            return _mutex.WaitOne(wait);
+        }
+        catch (AbandonedMutexException)
+        {
+            return true;
+        }
+    }
 
     public void SignalFirst()
     {
@@ -32,6 +44,8 @@ internal sealed class SingleInstance : IDisposable
     public void Dispose()
     {
         _registration?.Unregister(null);
+        // Released explicitly so a copy that is waiting for it can carry on at once.
+        if (IsFirst) _mutex.ReleaseMutex();
         _mutex.Dispose();
         _show.Dispose();
     }

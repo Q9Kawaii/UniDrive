@@ -34,6 +34,7 @@ public sealed class SettingsViewModel : ObservableObject
         _engine = engine;
         SaveCommand = new RelayCommand(() => _ = SaveAsync(), () => _ready && !_busy && _dirty);
         ClearCacheCommand = new RelayCommand(() => _ = ClearCacheAsync(), () => _ready && !_busy);
+        CheckForUpdatesCommand = new RelayCommand(() => CheckForUpdatesRequested?.Invoke());
         OpenGitHubCommand = new RelayCommand(() => OpenLink(GitHubUrl));
         OpenPrivacyCommand = new RelayCommand(() => OpenLink(PrivacyUrl));
     }
@@ -44,6 +45,8 @@ public sealed class SettingsViewModel : ObservableObject
     public RelayCommand ClearCacheCommand { get; }
 
     public string VersionText => "Version " + AppVersion.Current;
+    public RelayCommand CheckForUpdatesCommand { get; }
+    public event Action? CheckForUpdatesRequested;
     public RelayCommand OpenGitHubCommand { get; }
     public RelayCommand OpenPrivacyCommand { get; }
 

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
 using UniDrive.App.Infrastructure;
@@ -16,6 +17,9 @@ public partial class App : Application
     private TrayIcon? _tray;
     private readonly CancellationTokenSource _lifetime = new();
     private bool _quitting;
+    private bool _checkingForUpdates;
+    private bool _updateDialogOpen;
+    private DispatcherTimer? _updateTimer;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -32,7 +36,10 @@ public partial class App : Application
 
         var background = e.Args.Contains("--background", StringComparer.OrdinalIgnoreCase);
 
-        _instance = new SingleInstance();
+        var updated = e.Args.Contains(Updater.UpdatedArgument, StringComparer.OrdinalIgnoreCase);
+
+        // Just after an update the previous copy may still be closing, so give it a moment.
+        _instance = new SingleInstance(updated ? TimeSpan.FromSeconds(10) : TimeSpan.Zero);
         if (!_instance.IsFirst)
         {
             if (!background) _instance.SignalFirst();
@@ -70,6 +77,8 @@ public partial class App : Application
             _viewModel.SelectedPage = MainViewModel.SettingsPage;
             ShowWindow();
         };
+        _tray.CheckForUpdatesRequested += () => _ = CheckForUpdatesAsync();
+        _viewModel.Settings.CheckForUpdatesRequested += () => _ = CheckForUpdatesAsync();
         _tray.QuitRequested += () => _ = QuitAsync();
         _viewModel.Refreshed += () => _tray?.Update(_viewModel.TraySummary, _viewModel.IsMounted);
         _viewModel.Notification += (title, message, isError) => _tray?.Notify(title, message, isError);
@@ -80,6 +89,85 @@ public partial class App : Application
         if (!background) ShowWindow();
 
         _ = _viewModel.StartAsync(_lifetime.Token);
+
+        _ = Task.Run(Updater.DeleteLeftoversAsync);
+        if (updated) _tray.Notify("UniDrive", "Updated to " + AppVersion.Current, false);
+        ScheduleUpdateChecks();
+    }
+
+    /// <summary>Look quietly for a new version a minute after starting, then once a day.</summary>
+    private void ScheduleUpdateChecks()
+    {
+        _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        _updateTimer.Tick += async (_, _) =>
+        {
+            _updateTimer.Interval = TimeSpan.FromHours(24);
+            try
+            {
+                var update = await Updater.CheckAsync(_lifetime.Token);
+                if (update is not null && !_quitting)
+                    _tray?.Notify("Update available", $"UniDrive {update.Version} is ready. Click to see what's new.",
+                        false, () => OfferUpdate(update));
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Automatic update check failed", ex);
+            }
+        };
+        _updateTimer.Start();
+    }
+
+    /// <summary>A check the user asked for, so it always answers with a dialog.</summary>
+    private async Task CheckForUpdatesAsync()
+    {
+        if (_checkingForUpdates || _updateDialogOpen || _quitting) return;
+        _checkingForUpdates = true;
+        try
+        {
+            var update = await Updater.CheckAsync(_lifetime.Token);
+            if (_quitting) return;
+            if (update is not null) OfferUpdate(update);
+            else MessageDialog.ShowMessage(_window, $"You're up to date ({AppVersion.Current})",
+                "There's no newer version of UniDrive.");
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Update check failed", ex);
+            if (!_quitting)
+                MessageDialog.ShowMessage(_window, "Couldn't check for updates",
+                    "Check your internet connection and try again.");
+        }
+        finally
+        {
+            _checkingForUpdates = false;
+        }
+    }
+
+    private void OfferUpdate(UpdateInfo update)
+    {
+        if (_updateDialogOpen || _quitting) return;
+        _updateDialogOpen = true;
+        try
+        {
+            var heading = $"UniDrive {update.Version} is available";
+            var notes = update.Notes.Length > 0 ? update.Notes : "You have version " + AppVersion.Current + ".";
+            if (!Install.IsSingleFile)
+            {
+                // A developer build is many files, so there is no single exe to replace.
+                if (MessageDialog.Confirm(_window, heading, notes, "Open download page", "Later"))
+                    Process.Start(new ProcessStartInfo(Updater.ReleasesPage) { UseShellExecute = true })?.Dispose();
+                return;
+            }
+
+            var installed = MessageDialog.ConfirmAndRun(_window, heading, notes, "Update now", "Later",
+                "The update couldn't be installed. Check your internet connection and try again.",
+                (progress, ct) => Updater.DownloadAndSwapAsync(update, progress, ct));
+            if (installed) _ = QuitAsync(restart: true);
+        }
+        finally
+        {
+            _updateDialogOpen = false;
+        }
     }
 
     private void ShowWindow()
@@ -92,16 +180,32 @@ public partial class App : Application
         _window.Topmost = false;
     }
 
-    private async Task QuitAsync()
+    private async Task QuitAsync(bool restart = false)
     {
         if (_quitting) return;
         _quitting = true;
         _lifetime.Cancel();
+        _updateTimer?.Stop();
         _viewModel?.Dispose();
         _window?.Hide();
         _tray?.Dispose();
         _tray = null;
         await StopEngineAsync();
+        if (restart)
+        {
+            // The drive is unmounted now; let go of the single-instance lock before the new copy asks for it.
+            _instance?.Dispose();
+            _instance = null;
+            try
+            {
+                Updater.StartUpdated();
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Starting the updated app failed", ex);
+                MessageDialog.ShowError("Update installed", "Please start UniDrive again.");
+            }
+        }
         Shutdown();
     }
 

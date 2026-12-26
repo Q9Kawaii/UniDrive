@@ -9,12 +9,14 @@ internal sealed class TrayIcon : IDisposable
     private readonly Icon _glyph;
     private readonly WinForms.ContextMenuStrip _menu;
     private readonly WinForms.ToolStripItem _openDrive;
+    private Action? _balloonClick;
     private bool _disposed;
 
     public event Action? OpenWindowRequested;
     public event Action? OpenDriveRequested;
     public event Action? AddAccountRequested;
     public event Action? SettingsRequested;
+    public event Action? CheckForUpdatesRequested;
     public event Action? QuitRequested;
 
     public TrayIcon()
@@ -30,6 +32,7 @@ internal sealed class TrayIcon : IDisposable
         _openDrive = Add("Open drive", () => OpenDriveRequested?.Invoke());
         Add("Add account…", () => AddAccountRequested?.Invoke());
         Add("Settings", () => SettingsRequested?.Invoke());
+        Add("Check for updates…", () => CheckForUpdatesRequested?.Invoke());
         _menu.Items.Add(new WinForms.ToolStripSeparator());
         Add("Quit", () => QuitRequested?.Invoke());
 
@@ -45,7 +48,11 @@ internal sealed class TrayIcon : IDisposable
         {
             if (e.Button == WinForms.MouseButtons.Left) OpenWindowRequested?.Invoke();
         };
-        _icon.BalloonTipClicked += (_, _) => OpenWindowRequested?.Invoke();
+        _icon.BalloonTipClicked += (_, _) =>
+        {
+            if (_balloonClick is { } action) action();
+            else OpenWindowRequested?.Invoke();
+        };
     }
 
     public void Update(string status, bool canOpenDrive)
@@ -57,9 +64,11 @@ internal sealed class TrayIcon : IDisposable
         _openDrive.Enabled = canOpenDrive;
     }
 
-    public void Notify(string title, string message, bool isError)
+    /// <summary>Show a balloon. Clicking it runs <paramref name="onClick"/>, or else opens the window.</summary>
+    public void Notify(string title, string message, bool isError, Action? onClick = null)
     {
         if (_disposed) return;
+        _balloonClick = onClick;
         _icon.ShowBalloonTip(5000, title, message, isError ? WinForms.ToolTipIcon.Warning : WinForms.ToolTipIcon.Info);
     }
 

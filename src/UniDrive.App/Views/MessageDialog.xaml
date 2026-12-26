@@ -5,7 +5,10 @@
         ResizeMode="NoResize" ShowInTaskbar="False">
     <StackPanel Margin="24">
         <TextBlock x:Name="Heading" Style="{StaticResource Title}" FontSize="19"/>
-        <TextBlock x:Name="Body" Style="{StaticResource Secondary}" Margin="0,12,0,24"/>
+        <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,12,0,24">
+            <TextBlock x:Name="Body" Style="{StaticResource Secondary}"/>
+        </ScrollViewer>
+        <ProgressBar x:Name="Progress" Maximum="1" Margin="0,0,0,20" Visibility="Collapsed"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
             <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" MinWidth="96"/>
             <Button x:Name="ConfirmButton" Style="{StaticResource PrimaryButton}" Margin="10,0,0,0" MinWidth="96"
