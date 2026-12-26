@@ -1,21 +1,261 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>UniDrive</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UniDrive: your Google Drive accounts as one Windows drive</title>
+<meta name="description" content="Free, open-source Windows app that shows several Google Drive accounts as one drive letter in File Explorer. Download v0.1 preview.">
+<meta name="theme-color" content="#0f1115">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#1e1e1e;--fg:#f2f2f2;--muted:#b8b8b8;--accent:#4f8ef7}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 "Segoe UI",system-ui,sans-serif}
-main{max-width:720px;margin:0 auto;padding:48px 16px}
-h1{font-size:2.2rem;margin:0 0 8px}p{color:var(--muted)}a{color:var(--accent)}
-.btn{display:inline-block;background:var(--accent);color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;margin-top:12px}
-</style></head><body><main>
-<h1>UniDrive</h1>
-<p>Mount all your Google Drive and OneDrive accounts as one drive letter in Windows File Explorer, each account in its own folder.</p>
-<ul>
-<li>Files download only when you open them, with a local cache</li>
-<li>Changes sync both ways in the background</li>
-<li>Deleted files go to your cloud trash, never permanently</li>
-<li>Sign-in tokens are encrypted on your PC. There is no UniDrive server.</li>
-</ul>
-<a class="btn" href="https://github.com/Q9Kawaii/UniDrive">Get UniDrive on GitHub</a>
-<p><a href="privacy.html">Privacy policy</a></p>
-</main></body></html>
+:root{--bg:#0f1115;--surface:#171a21;--line:#2b303b;--fg:#f4f6fa;--muted:#c3cad6;--accent:#4f8ef7;--ink:#07101f;--mark:#ffd23f}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 "Schibsted Grotesk","Segoe UI",system-ui,sans-serif}
+.wrap{width:100%;max-width:1112px;margin-left:auto;margin-right:auto;padding-left:16px;padding-right:16px}
+a{color:#8db7ff;text-underline-offset:3px}
+a:hover{color:#b5d0ff}
+:focus-visible{outline:3px solid var(--mark);outline-offset:3px}
+h1,h2,h3{line-height:1.12;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-size:clamp(1.8rem,4vw,2.6rem);font-weight:800;margin-bottom:12px}
+h3{font-size:1.2rem;font-weight:700}
+p{margin:0}
+.lead{color:var(--muted);max-width:62ch}
+header{display:flex;justify-content:space-between;align-items:center;padding-top:14px;padding-bottom:14px}
+header b{font-size:1.15rem;font-weight:800}
+header nav{display:flex;gap:4px}
+header nav a{color:var(--fg);text-decoration:none;padding:9px 10px;border-radius:8px}
+header nav a:hover{background:var(--surface);color:var(--fg)}
+section{padding-top:80px;padding-bottom:16px;scroll-margin-top:8px}
+
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:48px;align-items:center;padding-top:56px}
+.hero h1{font-size:clamp(3rem,7vw,5rem);font-weight:800}
+.pitch{font-size:1.3rem;margin:14px 0 28px;max-width:30ch}
+.actions{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center}
+.btn{display:inline-block;background:var(--accent);color:var(--ink);font-weight:700;font-size:1.1rem;text-decoration:none;padding:15px 26px;border-radius:10px;transition:transform .15s,background .15s}
+.btn:hover{background:#74a7fa;color:var(--ink);transform:translateY(-2px)}
+.btn:active{transform:translateY(0)}
+.second{display:inline-block;padding:10px 0}
+.meta{font-size:.92rem;color:var(--muted);margin-top:14px}
+
+.win{background:#1c1f26;border:1px solid #3a404d;border-radius:12px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.5);font-size:.9rem}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;background:#252a33}
+.bar i{font-style:normal;color:#9aa3b2;letter-spacing:6px}
+.path{margin:10px 12px;padding:6px 12px;background:#12141a;border:1px solid var(--line);border-radius:6px;color:var(--muted)}
+.panes{display:grid;grid-template-columns:150px minmax(0,1fr);border-top:1px solid var(--line);min-height:230px}
+.panes ul{list-style:none;margin:0;padding:10px}
+.side{border-right:1px solid var(--line);color:var(--muted)}
+.side li{padding:4px 8px;border-radius:5px;white-space:nowrap}
+.side .on{background:#2a3a5c;color:var(--fg)}
+.files li{display:flex;gap:12px;align-items:center;padding:10px 8px;border-radius:6px;min-width:0}
+.files li:hover{background:#262d3b}
+.files span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.folder{flex:none;width:30px;height:21px;margin-top:4px;background:#f2c14e;border-radius:2px 4px 4px 4px;position:relative}
+.folder:before{content:"";position:absolute;left:0;top:-4px;width:13px;height:5px;background:#d9a531;border-radius:3px 3px 0 0}
+
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:28px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px}
+.card p{color:var(--muted);margin-top:8px}
+.note{margin-top:18px;padding:16px 20px;border:1px solid #7a6420;background:#2a2412;border-radius:12px}
+
+.steps{list-style:none;margin:32px 0 0;padding:0;counter-reset:s}
+.steps>li{counter-increment:s;position:relative;padding:0 0 48px 60px}
+.steps>li:before{content:counter(s);position:absolute;left:0;top:-4px;width:40px;height:40px;border-radius:50%;background:var(--accent);color:var(--ink);font-weight:800;display:grid;place-items:center}
+.steps>li:not(:last-child):after{content:"";position:absolute;left:19px;top:44px;bottom:8px;width:2px;background:var(--line)}
+.steps h3{margin-bottom:8px}
+.steps p{color:var(--muted);max-width:68ch}
+.steps p+p{margin-top:10px}
+.steps strong{color:var(--fg)}
+
+.shot{margin:20px 0 0;max-width:960px}
+.frame{position:relative;display:block;line-height:0}
+.frame img{width:100%;height:auto;border-radius:12px;border:1px solid #3a404d}
+.hl{position:absolute;border:3px solid var(--mark);border-radius:8px;pointer-events:none;animation:pulse 1.6s ease-out infinite}
+.hl.soft{border-width:2px;border-color:rgba(255,210,63,.75);animation:none}
+.tag{position:absolute;background:var(--mark);color:#1a1400;font-weight:800;font-size:clamp(.7rem,1.6vw,1rem);line-height:1.2;padding:.45em .8em;border-radius:6px;white-space:nowrap;pointer-events:none}
+.tag:after{content:"";position:absolute;border:7px solid transparent}
+.tag.up:after{left:50%;margin-left:-7px;bottom:100%;border-bottom-color:var(--mark)}
+.tag.down:after{right:10px;top:100%;border-top-color:var(--mark)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,210,63,.75)}100%{box-shadow:0 0 0 14px rgba(255,210,63,0)}}
+.zoom{display:none;position:relative;overflow:hidden;border-radius:10px;outline:1px solid #3a404d;line-height:0}
+.zoom img{position:absolute;max-width:none;height:auto}
+.z1{aspect-ratio:460/92}.z1 img{width:241.96%;left:-125.87%;top:-247.8%}
+.z2{aspect-ratio:480/66}.z2 img{width:223.54%;left:-113.54%;top:-580.3%}
+
+.faq{margin-top:24px;max-width:780px}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:700;padding:18px 36px 18px 0;list-style:none;position:relative}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";position:absolute;right:6px;top:14px;font-size:1.5rem;color:var(--accent)}
+details[open] summary:after{content:"\2212"}
+details p{color:var(--muted);padding-bottom:18px}
+
+.close{margin-top:80px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:40px 24px;text-align:center}
+.close p{color:var(--muted);margin-bottom:22px}
+footer{margin-top:64px;border-top:1px solid var(--line);padding-top:16px;padding-bottom:28px;display:flex;flex-wrap:wrap;gap:6px 24px;color:var(--muted);font-size:.95rem}
+footer a{display:inline-block;padding:10px 0}
+footer span{padding:10px 0;margin-left:auto}
+
+@media(max-width:860px){
+  .hero{grid-template-columns:minmax(0,1fr);padding-top:32px;gap:36px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:700px){
+  section{padding-top:56px}
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .btn{width:100%;text-align:center}
+  .panes{grid-template-columns:minmax(0,1fr);min-height:0}
+  .side{display:none}
+  .steps>li{padding-left:0}
+  .steps>li:before{position:static;margin-bottom:10px}
+  .steps>li:after{display:none}
+  .shot .frame .tag{display:none}
+  .shot .hl{border-width:2px}
+  .zoom{display:block;margin-top:10px}
+  .zoom .tag{font-size:.7rem}
+  header nav a.opt{display:none}
+  footer span{margin-left:0}
+}
+@media(prefers-reduced-motion:no-preference){
+  .hero>*{animation:in .5s ease-out both}
+  .hero>*+*{animation-delay:.12s}
+  @keyframes in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hl{animation:none}.btn{transition:none}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <b>UniDrive</b>
+  <nav>
+    <a class="opt" href="#features">Features</a>
+    <a href="#setup">Setup</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+</header>
+
+<main>
+<div class="wrap hero">
+  <div>
+    <h1>UniDrive</h1>
+    <p class="pitch">All your Google Drive accounts as one drive in Windows File Explorer.</p>
+    <div class="actions">
+      <a class="btn" href="https://github.com/Q9Kawaii/UniDrive/releases/latest/download/UniDrive.exe">Download for Windows</a>
+      <a class="second" href="https://github.com/Q9Kawaii/UniDrive">View on GitHub</a>
+    </div>
+    <p class="meta">Windows 10/11 &middot; 64-bit &middot; Free &amp; open source &middot; v0.1 preview</p>
+  </div>
+  <div class="win" role="img" aria-label="File Explorer showing the UniDrive (U:) drive with one folder for each Google account">
+    <div class="bar"><span>UniDrive (U:)</span><i aria-hidden="true">&ndash;&#9633;&times;</i></div>
+    <div class="path">This PC &rsaquo; UniDrive (U:)</div>
+    <div class="panes">
+      <ul class="side"><li>Desktop</li><li>Downloads</li><li>This PC</li><li>Local Disk (C:)</li><li class="on">UniDrive (U:)</li></ul>
+      <ul class="files">
+        <li><i class="folder"></i><span>Google - work@gmail.com</span></li>
+        <li><i class="folder"></i><span>Google - personal@gmail.com</span></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<section id="features" class="wrap">
+  <h2>One drive letter for every account</h2>
+  <div class="grid">
+    <div class="card"><h3>A folder per account</h3><p>Add your work and personal accounts. Each gets its own folder inside U:.</p></div>
+    <div class="card"><h3>Downloads on open</h3><p>Files are fetched only when you open them. Video streams, and you can skip ahead.</p></div>
+    <div class="card"><h3>Folders open instantly</h3><p>A file index on your PC means browsing does not wait on the network.</p></div>
+    <div class="card"><h3>Background sync</h3><p>Changes made in Google Drive show up in your folders on their own.</p></div>
+    <div class="card"><h3>Encrypted sign-in</h3><p>Tokens are encrypted on your PC with Windows DPAPI. There is no UniDrive server.</p></div>
+    <div class="card"><h3>Open source</h3><p>Read the code, report a problem or build it yourself on <a href="https://github.com/Q9Kawaii/UniDrive">GitHub</a>.</p></div>
+  </div>
+  <p class="note"><strong>v0.1 is a preview.</strong> You can browse and open files. Saving or editing files back to the cloud is coming in the next version. OneDrive support is coming soon.</p>
+</section>
+
+<section id="setup" class="wrap">
+  <h2>Set up in 2 minutes</h2>
+  <p class="lead">Two screens from Google need your attention: a warning with a small link, and a checkbox. Both are marked below.</p>
+  <ol class="steps">
+    <li>
+      <h3>Download and run UniDrive.exe</h3>
+      <p>If Windows SmartScreen says <strong>"Windows protected your PC"</strong>, click <strong>More info</strong>, then <strong>Run anyway</strong>. The app is new and not yet code-signed.</p>
+    </li>
+    <li>
+      <h3>Install WinFsp when asked</h3>
+      <p>On first run UniDrive asks to install WinFsp, a free, open-source file-system driver it needs. Click <strong>Install</strong> and accept the Windows prompt.</p>
+    </li>
+    <li>
+      <h3>Add your Google account</h3>
+      <p>Click <strong>Add Google account</strong> and choose your account in the browser.</p>
+    </li>
+    <li>
+      <h3>Click "Go to UniDrive (unsafe)"</h3>
+      <p>Google shows <strong>"Google hasn't verified this app"</strong>. The link you need is the small one inside the red box.</p>
+      <p>Why the warning: UniDrive is new, and Google's verification for apps that access all Drive files is a long, paid process. The app is open source and talks only to Google.</p>
+      <div class="shot">
+        <a class="frame" href="img/step-unverified.png" aria-label="Open the warning screenshot full size">
+          <img src="img/step-unverified.png" width="1113" height="505" loading="lazy" alt="Google warning screen titled Google hasn't verified this app, with the Go to UniDrive (unsafe) link inside a red box">
+          <span class="hl" style="left:55.8%;top:56%;width:16.2%;height:5.2%"></span>
+          <span class="tag up" style="left:63.9%;top:65%;transform:translateX(-50%)">Click here</span>
+        </a>
+        <div class="zoom z1" aria-hidden="true">
+          <img src="img/step-unverified.png" width="1113" height="505" loading="lazy" alt="">
+          <span class="hl" style="left:10.4%;top:60%;width:36.5%;height:23%"></span>
+          <span class="tag" style="left:52%;top:59%">Click here</span>
+        </div>
+      </div>
+    </li>
+    <li>
+      <h3>Tick the checkbox, then click Continue</h3>
+      <p>On <strong>"UniDrive wants access to your Google Account"</strong>, tick the box next to <strong>"See, edit, create, and delete all of your Google Drive files"</strong>.</p>
+      <p>If you leave it unticked, UniDrive can't see your files and will send you back to tick it.</p>
+      <div class="shot">
+        <a class="frame" href="img/step-checkbox.png" aria-label="Open the permission screenshot full size">
+          <img src="img/step-checkbox.png" width="1073" height="879" loading="lazy" alt="Google permission screen with the Google Drive files checkbox ticked and a Continue button at the bottom right">
+          <span class="hl" style="left:91.6%;top:44.6%;width:3.4%;height:3.6%"></span>
+          <span class="tag down" style="right:4.6%;top:38.6%">Tick this box</span>
+          <span class="hl soft" style="left:73.4%;top:88.8%;width:21.1%;height:4.8%"></span>
+          <span class="tag down" style="right:5.8%;top:82.8%">Then Continue</span>
+        </a>
+        <div class="zoom z2" aria-hidden="true">
+          <img src="img/step-checkbox.png" width="1073" height="879" loading="lazy" alt="">
+          <span class="hl" style="left:92%;top:18%;width:6.4%;height:47%"></span>
+        </div>
+      </div>
+    </li>
+    <li>
+      <h3>Open UniDrive (U:)</h3>
+      <p>That's it. Open <strong>UniDrive (U:)</strong> in File Explorer. Add more accounts the same way.</p>
+    </li>
+  </ol>
+</section>
+
+<section id="faq" class="wrap">
+  <h2>Questions</h2>
+  <div class="faq">
+    <details><summary>Is it safe?</summary><p>UniDrive is open source, so anyone can read what it does. It has no server of its own: your files travel only between your PC and Google. Sign-in tokens are encrypted on your PC with Windows DPAPI.</p></details>
+    <details><summary>Why does Google show a warning?</summary><p>The app has not been through Google's verification yet. For apps that access all Drive files, that is a long, paid process. Only continue if you downloaded UniDrive from this page or its GitHub repository.</p></details>
+    <details><summary>Where are my files stored?</summary><p>They stay in your Google Drive. Your PC keeps a file index and a cache of files you have opened, in your local app data folder.</p></details>
+    <details><summary>Does it delete files?</summary><p>The v0.1 preview is for browsing and opening. Once changes are supported, deletes will go to your cloud trash.</p></details>
+    <details><summary>How do I remove an account or revoke access?</summary><p>Remove the account in the UniDrive app to delete its tokens, index and cache from your PC. You can also revoke access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p></details>
+    <details><summary>Is there a limit?</summary><p>Yes. During the preview, Google limits the app to 100 users in total.</p></details>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="close">
+    <h2>Put your drives in one place</h2>
+    <p>Windows 10/11 &middot; 64-bit &middot; Free &amp; open source &middot; v0.1 preview</p>
+    <a class="btn" href="https://github.com/Q9Kawaii/UniDrive/releases/latest/download/UniDrive.exe">Download for Windows</a>
+  </div>
+</div>
+</main>
+
+<footer class="wrap">
+  <a href="privacy.html">Privacy policy</a>
+  <a href="https://github.com/Q9Kawaii/UniDrive">GitHub</a>
+  <span>Not affiliated with Google or Microsoft.</span>
+</footer>
+</body>
+</html>
