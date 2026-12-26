@@ -83,7 +83,9 @@ static async Task<int> Logout(string accountId)
 {
     var store = new DpapiTokenStore(AppPaths.Tokens);
     await store.DeleteAsync(accountId);
-    Console.WriteLine($"Removed stored credentials for {accountId}. The account will be skipped on mount.");
+    using (var index = new MetadataIndex(AppPaths.IndexDb))
+        index.RemoveAccount(accountId);
+    Console.WriteLine($"Removed account {accountId} and its credentials.");
     return 0;
 }
 
