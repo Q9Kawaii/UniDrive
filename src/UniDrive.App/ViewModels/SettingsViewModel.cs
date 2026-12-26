@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using UniDrive.App.Infrastructure;
 using UniDrive.Engine;
@@ -13,6 +14,8 @@ public sealed record CacheOption(long Bytes)
 public sealed class SettingsViewModel : ObservableObject
 {
     private static readonly int[] CacheChoicesGb = [2, 5, 10, 20, 50];
+    private const string GitHubUrl = "https://github.com/Q9Kawaii/UniDrive";
+    private const string PrivacyUrl = "https://q9kawaii.github.io/UniDrive/privacy.html";
 
     private readonly IDriveEngine _engine;
     private string? _driveLetter;
@@ -31,12 +34,18 @@ public sealed class SettingsViewModel : ObservableObject
         _engine = engine;
         SaveCommand = new RelayCommand(() => _ = SaveAsync(), () => _ready && !_busy && _dirty);
         ClearCacheCommand = new RelayCommand(() => _ = ClearCacheAsync(), () => _ready && !_busy);
+        OpenGitHubCommand = new RelayCommand(() => OpenLink(GitHubUrl));
+        OpenPrivacyCommand = new RelayCommand(() => OpenLink(PrivacyUrl));
     }
 
     public ObservableCollection<string> DriveLetters { get; } = [];
     public ObservableCollection<CacheOption> CacheOptions { get; } = [];
     public RelayCommand SaveCommand { get; }
     public RelayCommand ClearCacheCommand { get; }
+
+    public string VersionText => "Version " + AppVersion.Current;
+    public RelayCommand OpenGitHubCommand { get; }
+    public RelayCommand OpenPrivacyCommand { get; }
 
     public string? DriveLetter
     {
@@ -127,6 +136,19 @@ public sealed class SettingsViewModel : ObservableObject
 
     private static string Normalize(string letter) =>
         letter.Length == 0 ? letter : char.ToUpperInvariant(letter[0]) + ":";
+
+    private void OpenLink(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Opening a link failed", ex);
+            Status = "Couldn't open your browser. The address is " + url;
+        }
+    }
 
     private void Edited()
     {

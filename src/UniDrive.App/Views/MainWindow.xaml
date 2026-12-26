@@ -11,7 +11,11 @@
                 <Button DockPanel.Dock="Right" Content="Open drive" Command="{Binding OpenDriveCommand}"
                         Style="{StaticResource PrimaryButton}" VerticalAlignment="Center"/>
                 <StackPanel Margin="0,0,16,0">
-                    <TextBlock Text="UniDrive" Style="{StaticResource Title}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="UniDrive" Style="{StaticResource Title}"/>
+                        <TextBlock Text="{Binding Settings.VersionText, Mode=OneWay}" Style="{StaticResource Secondary}"
+                                   FontSize="12" VerticalAlignment="Bottom" Margin="10,0,0,4"/>
+                    </StackPanel>
                     <TextBlock Text="{Binding DriveStatus, Mode=OneWay}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource Secondary}">

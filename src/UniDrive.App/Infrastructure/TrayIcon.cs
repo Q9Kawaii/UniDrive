@@ -25,6 +25,8 @@ internal sealed class TrayIcon : IDisposable
             ShowImageMargin = false,
             Font = new Font("Segoe UI", 10f),
         };
+        Add(AppVersion.Title, () => { }).Enabled = false;
+        _menu.Items.Add(new WinForms.ToolStripSeparator());
         _openDrive = Add("Open drive", () => OpenDriveRequested?.Invoke());
         Add("Add account…", () => AddAccountRequested?.Invoke());
         Add("Settings", () => SettingsRequested?.Invoke());
@@ -35,7 +37,7 @@ internal sealed class TrayIcon : IDisposable
         _icon = new WinForms.NotifyIcon
         {
             Icon = _glyph,
-            Text = "UniDrive",
+            Text = AppVersion.Title,
             ContextMenuStrip = _menu,
             Visible = true,
         };

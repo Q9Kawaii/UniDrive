@@ -4,6 +4,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
+    <Version>0.1.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <WinFspDir>$(MSBuildProgramFiles32)\WinFsp</WinFspDir>
   </PropertyGroup>
   <!-- Developer-only OAuth app credentials, embedded at build time. Not committed. -->

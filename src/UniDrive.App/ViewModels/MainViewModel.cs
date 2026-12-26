@@ -109,12 +109,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         get
         {
-            if (!IsMounted) return "UniDrive - " + DriveStatus;
+            if (!IsMounted) return AppVersion.Title + " - " + DriveStatus;
             var problems = Accounts.Count(a => a.NeedsSignIn || a.State == AccountState.Error);
-            if (problems > 0) return $"UniDrive - {Format.Plural(problems, "account")} need attention";
-            if (Transfers.Count > 0) return $"UniDrive - transferring {Format.Plural(Transfers.Count, "file")}";
-            if (Accounts.Any(a => a.IsBusy)) return "UniDrive - getting your files ready";
-            return Accounts.Count == 0 ? "UniDrive - add an account to get started" : "UniDrive - " + DriveStatus;
+            if (problems > 0) return $"{AppVersion.Title} - {Format.Plural(problems, "account")} need attention";
+            if (Transfers.Count > 0) return $"{AppVersion.Title} - transferring {Format.Plural(Transfers.Count, "file")}";
+            if (Accounts.Any(a => a.IsBusy)) return AppVersion.Title + " - getting your files ready";
+            return AppVersion.Title + " - " + (Accounts.Count == 0 ? "add an account to get started" : DriveStatus);
         }
     }
 
