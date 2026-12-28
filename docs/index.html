@@ -104,6 +104,8 @@ details p{padding-bottom:22px;max-width:68ch}
 footer{padding-top:16px;padding-bottom:28px;display:flex;flex-wrap:wrap;gap:6px 24px;font:500 .85rem/1.6 var(--mono)}
 footer a{display:inline-block;padding:10px 0}
 footer span{padding:10px 0;margin-left:auto}
+footer nav{flex-basis:100%;display:flex;flex-wrap:wrap;gap:0 24px}
+footer nav b{padding:10px 0}
 
 @media(max-width:860px){
   .hero{grid-template-columns:minmax(0,1fr);gap:44px}
@@ -275,6 +277,15 @@ footer span{padding:10px 0;margin-left:auto}
   <a href="privacy.html">Privacy policy</a>
   <a href="https://github.com/Q9Kawaii/UniDrive">GitHub</a>
   <span>Not affiliated with Google or Microsoft.</span>
+  <nav aria-label="Products">
+    <b>Products</b>
+    <a href="https://www.yashdingar.in/notes">Notes</a>
+    <a href="https://www.yashdingar.in/news">Update yourself</a>
+    <a href="https://www.yashdingar.in/design">Design</a>
+    <a href="https://steam.yashdingar.in">Games to buy</a>
+    <a href="https://www.yashdingar.in/testperipherals">Test peripherals</a>
+    <a href="https://q9kawaii.github.io/speed-combine/">Speed Combine</a>
+  </nav>
 </footer>
 <script>
 if('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches){
