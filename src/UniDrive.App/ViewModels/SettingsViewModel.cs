@@ -15,7 +15,7 @@ public sealed class SettingsViewModel : ObservableObject
 {
     private static readonly int[] CacheChoicesGb = [2, 5, 10, 20, 50];
     private const string GitHubUrl = "https://github.com/Q9Kawaii/UniDrive";
-    private const string PrivacyUrl = "https://q9kawaii.github.io/UniDrive/privacy.html";
+    private const string PrivacyUrl = "https://unidrive.yashdingar.in/privacy.html";
 
     private readonly IDriveEngine _engine;
     private string? _driveLetter;
